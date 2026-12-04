@@ -79,11 +79,9 @@ export default function CheckInPage() {
         return
       }
       try {
-        // Role is a Payload-side field, so read the full user doc.
-        const res = await fetch(`/api/users/${user.id}?depth=0`, { credentials: 'include' })
-        const doc = await res.json()
-        const role = doc?.role
-        if (!cancelled) setBoot(role === 'admin' || role === 'super-admin' ? 'ready' : 'forbidden')
+        // Tenant membership decides check-in access (door staff included).
+        const res = await fetch('/api/organiser/me', { credentials: 'include' })
+        if (!cancelled) setBoot(res.ok ? 'ready' : 'forbidden')
       } catch {
         if (!cancelled) setBoot('forbidden')
       }

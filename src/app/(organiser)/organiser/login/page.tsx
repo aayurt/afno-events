@@ -34,15 +34,22 @@ export default function OrganiserLoginPage() {
     let active = true
     authClient
       .getSession()
-      .then((result) => {
+      .then(async (result) => {
         if (!active) return
-        const user = result.data?.user as { role?: string } | undefined
-        if (user && (user.role === 'admin' || user.role === 'super-admin')) {
-          router.replace('/organiser/dashboard')
-        } else if (user) {
-          setNotOrganiser(true)
+        const user = result.data?.user
+        if (!user) {
           setChecking(false)
+          return
+        }
+        // Membership, not a global role, decides who is an organiser.
+        const meRes = await fetch('/api/organiser/me', { credentials: 'include' }).catch(
+          () => null,
+        )
+        if (!active) return
+        if (meRes?.ok) {
+          router.replace('/organiser/dashboard')
         } else {
+          setNotOrganiser(true)
           setChecking(false)
         }
       })
@@ -101,34 +108,14 @@ export default function OrganiserLoginPage() {
         return
       }
 
-      // Check role from signIn result or getSession
-      const user = (result as any)?.data?.user
-      let role = user?.role
-
-      if (!role) {
-        const session = await authClient.getSession().catch(() => null)
-        role = (session?.data?.user as { role?: string } | undefined)?.role
-      }
-
-      if (role === 'admin' || role === 'super-admin') {
-        window.location.href = '/organiser/dashboard'
-        return
-      }
-
-      // Authoritative verification via /api/organiser/me
+      // Authoritative verification via /api/organiser/me (tenant membership).
       const meRes = await fetch('/api/organiser/me', { credentials: 'include' }).catch(() => null)
       if (meRes && meRes.ok) {
         window.location.href = '/organiser/dashboard'
         return
       }
 
-      if (meRes && meRes.status === 403) {
-        setNotOrganiser(true)
-        return
-      }
-
-      // Default landing for organiser portal logins
-      window.location.href = '/organiser/dashboard'
+      setNotOrganiser(true)
     } catch (err: any) {
       setError(err?.message || 'An unexpected error occurred')
     } finally {

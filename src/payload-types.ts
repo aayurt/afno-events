@@ -431,7 +431,7 @@ export interface User {
   name?: string | null;
   image?: (number | null) | Media;
   phoneNumber?: string | null;
-  role?: ('user' | 'admin' | 'super-admin') | null;
+  role?: ('user' | 'moderator' | 'super-admin') | null;
   gender?: ('male' | 'female' | 'other' | 'prefer-not-to-say') | null;
   /**
    * Interface language preference
@@ -478,7 +478,11 @@ export interface User {
   tenants?:
     | {
         tenant: number | Tenant;
-        roles: ('tenant-admin' | 'tenant-viewer')[];
+        roles: ('tenant-owner' | 'tenant-admin' | 'tenant-manager' | 'tenant-check-in' | 'tenant-viewer')[];
+        /**
+         * Door staff only: events this person may scan. Leave empty to allow every event in the organisation.
+         */
+        assignedEvents?: (number | Event)[] | null;
         id?: string | null;
       }[]
     | null;
@@ -501,6 +505,143 @@ export interface User {
   apiKey?: string | null;
   apiKeyIndex?: string | null;
   collection: 'users';
+}
+/**
+ * Moderators can draft and submit events for any organisation, but only super-admins can approve and publish them (set Approval Status to Approved).
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "events".
+ */
+export interface Event {
+  id: number;
+  tenant?: (number | null) | Tenant;
+  title: string;
+  description?: string | null;
+  coverImage?: (number | null) | Media;
+  /**
+   * Curated showcase images (visible on event detail page)
+   */
+  showcaseImages?:
+    | {
+        image?: (number | null) | Media;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Enable user-submitted photo gallery for this event
+   */
+  galleryEnabled?: boolean | null;
+  /**
+   * Price in GBP to unlock the gallery (default: £2.99)
+   */
+  galleryPrice?: number | null;
+  location?: {
+    /**
+     * Location of the event (Auto-set after map selection)
+     */
+    location?: string | null;
+    /**
+     * Map address for Google/Apple Maps
+     */
+    mapLocation?: string | null;
+    /**
+     * Latitude coordinate
+     */
+    latitude?: number | null;
+    /**
+     * Longitude coordinate
+     */
+    longitude?: number | null;
+  };
+  startDatetime?: string | null;
+  startDatetime_tz?: SupportedTimezones;
+  endDatetime?: string | null;
+  endDatetime_tz?: SupportedTimezones;
+  /**
+   * Timezone for event date and time
+   */
+  timezone?:
+    | (
+        | 'Europe/London'
+        | 'Europe/Berlin'
+        | 'America/New_York'
+        | 'America/Chicago'
+        | 'America/Denver'
+        | 'America/Los_Angeles'
+        | 'Asia/Kolkata'
+        | 'Asia/Kathmandu'
+        | 'Asia/Dhaka'
+        | 'Australia/Sydney'
+        | 'Asia/Tokyo'
+        | 'Asia/Dubai'
+      )
+    | null;
+  /**
+   * Select one or more tags for this event
+   */
+  tags?:
+    | (
+        | 'music'
+        | 'gaming'
+        | 'theatre'
+        | 'arts'
+        | 'business'
+        | 'technology'
+        | 'sports'
+        | 'food-drink'
+        | 'exhibition'
+        | 'comedy'
+        | 'workshop'
+        | 'fitness'
+      )[]
+    | null;
+  pricing?: {
+    /**
+     * Used for external link redirection for payment
+     */
+    paymentExternalLink?: string | null;
+    type?: ('free' | 'paid') | null;
+    /**
+     * Display price (e.g., "£5.00 - £15.00" or "Free")
+     */
+    priceRange?: string | null;
+    ticketTypes?:
+      | {
+          name: string;
+          price: number;
+          description?: string | null;
+          /**
+           * Max tickets of this type per order. Leave blank for no limit.
+           */
+          maxPerOrder?: number | null;
+          /**
+           * Total tickets of this type that can ever be sold. Sales stop at 0 remaining. Leave blank for unlimited.
+           */
+          totalStock?: number | null;
+          stripePriceID?: string | null;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  stripeProductID?: string | null;
+  /**
+   * Enable or disable this event
+   */
+  enabled: boolean;
+  /**
+   * Open for booking (uncheck to disable booking/tickets)
+   */
+  isBookable?: boolean | null;
+  /**
+   * Each account can place only one order for this event
+   */
+  limitOneOrderPerAccount?: boolean | null;
+  /**
+   * Review status. Moderators: set "Pending Admin Review" to submit a draft. Only super-admins can set Approved (which publishes the event).
+   */
+  approvalStatus?: ('draft' | 'pending_review' | 'approved' | 'rejected') | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -841,141 +982,6 @@ export interface Form {
         id?: string | null;
       }[]
     | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "events".
- */
-export interface Event {
-  id: number;
-  tenant?: (number | null) | Tenant;
-  title: string;
-  description?: string | null;
-  coverImage?: (number | null) | Media;
-  /**
-   * Curated showcase images (visible on event detail page)
-   */
-  showcaseImages?:
-    | {
-        image?: (number | null) | Media;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Enable user-submitted photo gallery for this event
-   */
-  galleryEnabled?: boolean | null;
-  /**
-   * Price in GBP to unlock the gallery (default: £2.99)
-   */
-  galleryPrice?: number | null;
-  location?: {
-    /**
-     * Location of the event (Auto-set after map selection)
-     */
-    location?: string | null;
-    /**
-     * Map address for Google/Apple Maps
-     */
-    mapLocation?: string | null;
-    /**
-     * Latitude coordinate
-     */
-    latitude?: number | null;
-    /**
-     * Longitude coordinate
-     */
-    longitude?: number | null;
-  };
-  startDatetime?: string | null;
-  startDatetime_tz?: SupportedTimezones;
-  endDatetime?: string | null;
-  endDatetime_tz?: SupportedTimezones;
-  /**
-   * Timezone for event date and time
-   */
-  timezone?:
-    | (
-        | 'Europe/London'
-        | 'Europe/Berlin'
-        | 'America/New_York'
-        | 'America/Chicago'
-        | 'America/Denver'
-        | 'America/Los_Angeles'
-        | 'Asia/Kolkata'
-        | 'Asia/Kathmandu'
-        | 'Asia/Dhaka'
-        | 'Australia/Sydney'
-        | 'Asia/Tokyo'
-        | 'Asia/Dubai'
-      )
-    | null;
-  /**
-   * Select one or more tags for this event
-   */
-  tags?:
-    | (
-        | 'music'
-        | 'gaming'
-        | 'theatre'
-        | 'arts'
-        | 'business'
-        | 'technology'
-        | 'sports'
-        | 'food-drink'
-        | 'exhibition'
-        | 'comedy'
-        | 'workshop'
-        | 'fitness'
-      )[]
-    | null;
-  pricing?: {
-    /**
-     * Used for external link redirection for payment
-     */
-    paymentExternalLink?: string | null;
-    type?: ('free' | 'paid') | null;
-    /**
-     * Display price (e.g., "£5.00 - £15.00" or "Free")
-     */
-    priceRange?: string | null;
-    ticketTypes?:
-      | {
-          name: string;
-          price: number;
-          description?: string | null;
-          /**
-           * Max tickets of this type per order. Leave blank for no limit.
-           */
-          maxPerOrder?: number | null;
-          /**
-           * Total tickets of this type that can ever be sold. Sales stop at 0 remaining. Leave blank for unlimited.
-           */
-          totalStock?: number | null;
-          stripePriceID?: string | null;
-          id?: string | null;
-        }[]
-      | null;
-  };
-  stripeProductID?: string | null;
-  /**
-   * Enable or disable this event
-   */
-  enabled: boolean;
-  /**
-   * Open for booking (uncheck to disable booking/tickets)
-   */
-  isBookable?: boolean | null;
-  /**
-   * Each account can place only one order for this event
-   */
-  limitOneOrderPerAccount?: boolean | null;
-  /**
-   * Review status for organiser-submitted events
-   */
-  approvalStatus?: ('draft' | 'pending_review' | 'approved' | 'rejected') | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1886,6 +1892,7 @@ export interface UsersSelect<T extends boolean = true> {
     | {
         tenant?: T;
         roles?: T;
+        assignedEvents?: T;
         id?: T;
       };
   banned?: T;

@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { isPlatformAdmin } from '@/access/tenancy'
 import crypto from 'crypto'
 import { checkRateLimit, rateLimitedResponse } from '@/utilities/rateLimit'
 import {
@@ -261,6 +262,7 @@ export const Circles: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     group: 'Users',
+    hidden: ({ user }) => !isPlatformAdmin(user),
   },
   access: {
     create: ({ req }) => !!req.user,

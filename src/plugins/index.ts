@@ -11,7 +11,8 @@ import { GenerateTitle, GenerateURL } from '@payloadcms/plugin-seo/types'
 import { FixedToolbarFeature, HeadingFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 import { PayloadRequest, Plugin } from 'payload'
 
-import { isAdmin } from '@/access/admin'
+import { isModerator, isPlatformAdmin } from '@/access/tenancy'
+import { isPlatformAdminAccess } from '@/access/admin'
 import { betterAuthOptions } from '@/lib/auth/config'
 import { getBaseUrl } from '@/lib/auth/getBaseUrl'
 import { Config, Page, Post, User } from '@/payload-types'
@@ -28,6 +29,7 @@ import { multiTenantPlugin } from '@payloadcms/plugin-multi-tenant'
 import { isSuperAdmin, isSuperAdminAccess } from '@/access/isSuperAdmin'
 import { getUserTenantIDs } from '@/utilities/getUserTenantIDs'
 import { trustedOriginsValues } from '@/trustedOrigin'
+import bcrypt from 'bcrypt'
 
 const generateTitle: GenerateTitle<Post | Page> = ({ doc }) => {
   return doc?.title
@@ -64,14 +66,14 @@ export const plugins: Plugin[] = [
         afterChange: [revalidateRedirects],
       },
       access: {
-        create: isAdmin,
-        update: isAdmin,
-        delete: isAdmin,
+        create: isPlatformAdminAccess,
+        update: isPlatformAdminAccess,
+        delete: isPlatformAdminAccess,
       },
       admin: {
         hidden: ({ user }) => {
           if (!user) return true
-          if (user.role === 'super-admin') return false
+          if (isPlatformAdmin(user)) return false
           return true
         },
       }
@@ -131,7 +133,7 @@ export const plugins: Plugin[] = [
       admin: {
         hidden: ({ user }) => {
           if (!user) return true
-          if (user.role === 'super-admin') return false
+          if (isPlatformAdmin(user)) return false
           return true
         },
       }
@@ -179,12 +181,13 @@ export const plugins: Plugin[] = [
   }),
   // Initialize Better Auth with auto-injected endpoints and admin components
   createBetterAuthPlugin({
-    createAuth: (payload) =>
-      betterAuth({
+    createAuth: (payload) => {
+      console.log('[DEBUG] Creating Better Auth instance with bcrypt password config')
+      const auth = betterAuth({
         ...betterAuthOptions,
         database: payloadAdapter({
           payloadClient: payload,
-          // adapterConfig: { enableDebugLogs: true }, // Uncomment to enable debug logging
+          adapterConfig: { enableDebugLogs: true },
         }),
         emailVerification: {
           sendVerificationEmail: async ({ user, url, token }, request) => {
@@ -196,6 +199,20 @@ export const plugins: Plugin[] = [
         },
         emailAndPassword: {
           enabled: true,
+          password: {
+            hash: async (password) => {
+              console.log('[DEBUG] Better Auth hash called')
+              return await bcrypt.hash(password, 10)
+            },
+            verify: async ({ password, hash }) => {
+              const fullHash = hash
+              const fs = require('fs')
+              const debugInfo = `verify called: hashPrefix=${hash.substring(0, 20)}, fullHashLength=${fullHash.length}, fullHashStart=${fullHash.substring(0, 100)}\n`
+              fs.appendFileSync('/tmp/better-auth-debug.log', debugInfo)
+              console.log('[DEBUG] Better Auth verify called', { password: '***', hashPrefix: hash.substring(0, 20), fullHashLength: fullHash.length, fullHashStart: fullHash.substring(0, 50) })
+              return await bcrypt.compare(password, hash)
+            },
+          },
           sendResetPassword: async ({ user, url, token }, request) => {
             await sendPasswordResetEmail(user.email, {
               userName: user.name,
@@ -212,13 +229,18 @@ export const plugins: Plugin[] = [
         baseURL: getBaseUrl(),
         secret: process.env.BETTER_AUTH_SECRET,
         trustedOrigins: [baseUrl, ...trustedOriginsValues], // Or use withBetterAuthDefaults() below
-      }),
+      })
+      return auth
+    },
     admin: {
       disableLoginView: false,
       // beforeLoginComponent: "@/components/BeforeLogin",
       loginViewComponent: '@/components/auth/login-form',
       login: {
-        requiredRole: 'admin',
+        // Organiser access is tenant-based; the custom login view verifies
+        // membership via /api/organiser/me. Panel login is platform staff only:
+        // super-admins plus moderators (draft-event authors, no publish rights).
+        requiredRole: ['super-admin', 'moderator'],
         afterLoginPath: '/admin',
         enableForgotPassword: true,
       },
@@ -237,7 +259,7 @@ export const plugins: Plugin[] = [
       access: {
         read: () => true,
         update: ({ req }: { req: PayloadRequest }) => {
-          if (isSuperAdmin(req.user)) {
+          if (isSuperAdmin(req.user) || isModerator(req.user)) {
             return true
           }
           return getUserTenantIDs(req.user).length > 0
@@ -247,6 +269,6 @@ export const plugins: Plugin[] = [
     tenantsArrayField: {
       includeDefaultField: false,
     },
-    userHasAccessToAllTenants: (user: User) => isSuperAdmin(user),
+    userHasAccessToAllTenants: (user: User) => isSuperAdmin(user) || isModerator(user),
   }),
 ]

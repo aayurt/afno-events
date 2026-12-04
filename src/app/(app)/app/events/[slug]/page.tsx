@@ -41,9 +41,13 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
 
   const result = await payload.find({
     collection: 'events',
-    where: (isNumeric
-      ? { id: { equals: parseInt(slug, 10) } }
-      : { slug: { equals: slug } }) as any,
+    where: {
+      and: [
+        { enabled: { equals: true } },
+        { approvalStatus: { equals: 'approved' } },
+        isNumeric ? { id: { equals: parseInt(slug, 10) } } : { slug: { equals: slug } },
+      ],
+    } as any,
     limit: 1,
     depth: 2,
   })
@@ -68,6 +72,7 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
       where: {
         and: [
           { enabled: { equals: true } },
+          { approvalStatus: { equals: 'approved' } },
           { tenant: { equals: tenantId } },
           { id: { not_equals: e.id } },
         ],
@@ -538,9 +543,13 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
 
   const result = await payload.find({
     collection: 'events',
-    where: (isNumeric
-      ? { id: { equals: parseInt(slug, 10) } }
-      : { slug: { equals: slug } }) as any,
+    where: {
+      and: [
+        { enabled: { equals: true } },
+        { approvalStatus: { equals: 'approved' } },
+        isNumeric ? { id: { equals: parseInt(slug, 10) } } : { slug: { equals: slug } },
+      ],
+    } as any,
     limit: 1,
   })
 

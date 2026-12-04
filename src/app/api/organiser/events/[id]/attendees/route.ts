@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
-import { getUserTenantIDs } from '@/utilities/getUserTenantIDs'
+import {
+  canAccessEvent,
+  CHECK_IN_ROLES,
+  hasTenantRole,
+  isPlatformAdmin,
+  MONEY_ROLES,
+  tenantIdsFor,
+} from '@/access/tenancy'
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const payload = await getPayload({ config: configPromise })
@@ -18,24 +25,17 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     user = result?.user ?? null
   }
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (user.role !== 'admin' && user.role !== 'super-admin') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-  }
 
   const event = await payload.findByID({ collection: 'events', id: eventId, depth: 0 }).catch(() => null)
   if (!event) return NextResponse.json({ error: 'Event not found' }, { status: 404 })
 
-  if (user.role !== 'super-admin') {
-    const tenantIds = getUserTenantIDs(user).map(String)
-    const eventTenant = String(
-      (event as any).tenant && typeof (event as any).tenant === 'object'
-        ? (event as any).tenant.id
-        : (event as any).tenant ?? '',
-    )
-    if (!eventTenant || !tenantIds.includes(eventTenant)) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-    }
+  if (!canAccessEvent(user, (event as any).tenant, eventId, CHECK_IN_ROLES)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
+
+  // Door staff and managers see the guest list but not takings.
+  const canSeeRevenue =
+    isPlatformAdmin(user) || hasTenantRole(user, (event as any).tenant, MONEY_ROLES)
 
   const tickets = await payload.find({
     collection: 'tickets',
@@ -77,7 +77,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const summary = {
     total: docs.length,
     checkedIn: docs.filter((d) => d.status === 'checked-in').length,
-    revenue: totalRevenue,
+    revenue: canSeeRevenue ? totalRevenue : 0,
   }
 
   return NextResponse.json({
@@ -102,23 +102,12 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     user = result?.user ?? null
   }
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (user.role !== 'admin' && user.role !== 'super-admin') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-  }
 
   const event = await payload.findByID({ collection: 'events', id: eventId, depth: 0 }).catch(() => null)
   if (!event) return NextResponse.json({ error: 'Event not found' }, { status: 404 })
 
-  if (user.role !== 'super-admin') {
-    const tenantIds = getUserTenantIDs(user).map(String)
-    const eventTenant = String(
-      (event as any).tenant && typeof (event as any).tenant === 'object'
-        ? (event as any).tenant.id
-        : (event as any).tenant ?? '',
-    )
-    if (!eventTenant || !tenantIds.includes(eventTenant)) {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-    }
+  if (!canAccessEvent(user, (event as any).tenant, eventId, CHECK_IN_ROLES)) {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
   const body = await req.json().catch(() => ({}))

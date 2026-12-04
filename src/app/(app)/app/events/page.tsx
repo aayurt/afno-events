@@ -51,6 +51,8 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
 
   const where: any = {
     enabled: { equals: true },
+    // Drafts and pending submissions are not public.
+    approvalStatus: { equals: 'approved' },
   }
 
   if (q) {

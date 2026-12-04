@@ -1,22 +1,36 @@
-import { isAdmin } from '@/access/admin'
+import {
+  draftEventCreateAccess,
+  draftEventReadAccess,
+  draftEventWriteAccess,
+  EVENT_ROLES,
+  hasTenantRole,
+  isModerator,
+  isPlatformAdmin,
+  resolveId,
+} from '@/access/tenancy'
 import { sendFCMTopicNotification } from '@/utilities/sendFCMNotification'
+import { sendEventApprovalEmails } from '@/emails/eventApproval'
 import { getCachedEvents } from '@/utilities/cache'
-import type { CollectionConfig } from 'payload'
+import { APIError, type CollectionConfig } from 'payload'
 import { getStripe } from '@/utilities/stripe'
 import { TAG_OPTIONS } from '@/config/tags'
+import { applyModeratorDraftRules } from './moderatorRules'
 
 
 export const Events: CollectionConfig = {
   slug: 'events',
   access: {
-    create: isAdmin,
-    delete: isAdmin,
-    read: () => true,
-    update: isAdmin,
+    create: draftEventCreateAccess,
+    delete: draftEventWriteAccess,
+    read: draftEventReadAccess,
+    update: draftEventWriteAccess,
   },
   admin: {
     useAsTitle: 'title',
     group: 'Events',
+    defaultColumns: ['title', 'tenant', 'approvalStatus', 'enabled', 'startDatetime'],
+    description:
+      'Moderators can draft and submit events for any organisation, but only super-admins can approve and publish them (set Approval Status to Approved).',
   },
   endpoints: [
     {
@@ -35,7 +49,62 @@ export const Events: CollectionConfig = {
   ],
   hooks: {
     beforeChange: [
-      async ({ data, operation, req }) => {
+      async ({ data, operation, req, originalDoc }) => {
+        // Organiser writes through the REST endpoint must not be able to spoof
+        // publication, or touch another organisation's event. Server-side calls
+        // (no request user) and platform admins keep full control.
+        const actor: any = req?.user
+        if (isModerator(actor)) {
+          // Moderators author drafts only: force draft status and never publish.
+          applyModeratorDraftRules({
+            data: data as any,
+            originalDoc: originalDoc as any,
+            operation,
+          })
+        } else if (actor && !isPlatformAdmin(actor)) {
+          const tenantId =
+            resolveId((data as any).tenant) ?? resolveId((originalDoc as any)?.tenant)
+          if (tenantId !== null && !hasTenantRole(actor, tenantId, EVENT_ROLES)) {
+            throw new APIError('You can only manage events for your own organisation.', 403)
+          }
+          if (tenantId !== null && req?.payload) {
+            const tenantDoc = await req.payload
+              .findByID({
+                collection: 'tenants',
+                id: tenantId as any,
+                depth: 0,
+                overrideAccess: true,
+              })
+              .catch(() => null)
+            const verified = Boolean(
+              (tenantDoc as any)?.verified || (tenantDoc as any)?.status === 'verified',
+            )
+            const requestedEnabled =
+              data.enabled !== undefined
+                ? !!data.enabled
+                : Boolean((originalDoc as any)?.enabled)
+            if (!verified) {
+              data.enabled = false
+              data.approvalStatus = requestedEnabled ? 'pending_review' : 'draft'
+            } else if ((originalDoc as any)?.approvalStatus !== 'rejected') {
+              data.approvalStatus = 'approved'
+            }
+          }
+        }
+
+        // Super-admin review is the publish gate: approving a submission posts
+        // it, rejecting it takes it back offline. Approving is an explicit
+        // publish action, so force `enabled` true even when the form re-sent
+        // the draft's disabled value.
+        if (isPlatformAdmin(actor)) {
+          const wasApproved = (originalDoc as any)?.approvalStatus === 'approved'
+          if (data.approvalStatus === 'approved' && !wasApproved) {
+            data.enabled = true
+          }
+          if (data.approvalStatus === 'rejected') {
+            data.enabled = false
+          }
+        }
         // Sync with Stripe only if it's a paid event
         if ((operation === 'create' || operation === 'update') && data?.pricing?.type === 'paid') {
           try {
@@ -150,6 +219,65 @@ export const Events: CollectionConfig = {
         } catch (err) {
           console.error('FCM notification failed (non-fatal):', err)
         }
+        return doc
+      },
+      async ({ doc, previousDoc, req }) => {
+        // A moderator submitting a draft for review pings the reviewers by email.
+        const actor: any = req?.user
+        const becamePending =
+          doc.approvalStatus === 'pending_review' &&
+          (previousDoc as any)?.approvalStatus !== 'pending_review' &&
+          isModerator(actor)
+
+        if (!becamePending || !req?.payload) {
+          return doc
+        }
+
+        try {
+          const tenantId = resolveId((doc as any).tenant)
+          const tenantDoc =
+            tenantId !== null
+              ? await req.payload
+                  .findByID({
+                    collection: 'tenants',
+                    id: tenantId as any,
+                    depth: 0,
+                    overrideAccess: true,
+                  })
+                  .catch(() => null)
+              : null
+          const tenant = tenantDoc as any
+
+          const start = (doc as any).startDatetime ? new Date((doc as any).startDatetime) : null
+          const dateText = start
+            ? start.toLocaleDateString('en-GB', {
+                weekday: 'short',
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+              })
+            : 'TBA'
+          const location = (doc as any).location || {}
+          const pricing = (doc as any).pricing || {}
+          const cover = typeof doc.coverImage === 'object' ? (doc.coverImage as any) : null
+
+          await sendEventApprovalEmails(actor?.email || '', {
+            eventTitle: doc.title,
+            eventDateText: dateText,
+            eventVenue: location.location || location.mapLocation || 'TBA',
+            eventPriceRange:
+              pricing.priceRange || (pricing.type === 'free' ? 'Free' : 'To be announced'),
+            eventId: doc.id,
+            organisationName: tenant?.name || 'Organisation',
+            contactName: actor?.name || actor?.email || 'Moderator',
+            contactEmail: actor?.email || undefined,
+            contactPhone: actor?.phoneNumber || undefined,
+            coverImageUrl: cover?.url || undefined,
+          })
+        } catch (err) {
+          console.error('Moderator review notification failed (non-fatal):', err)
+        }
+
         return doc
       },
     ],
@@ -473,6 +601,11 @@ export const Events: CollectionConfig = {
       type: 'checkbox',
       required: true,
       defaultValue: true,
+      // Moderators can never publish: the checkbox is read-only for them and the
+      // beforeChange hook forces it back to false regardless.
+      access: {
+        update: ({ req }) => !isModerator(req.user),
+      },
       admin: {
         description: 'Enable or disable this event',
         position: 'sidebar',
@@ -510,7 +643,8 @@ export const Events: CollectionConfig = {
       ],
       admin: {
         position: 'sidebar',
-        description: 'Review status for organiser-submitted events',
+        description:
+          'Review status. Moderators: set "Pending Admin Review" to submit a draft. Only super-admins can set Approved (which publishes the event).',
       },
     },
   ],

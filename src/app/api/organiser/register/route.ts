@@ -2,6 +2,23 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
 
+/**
+ * Merge a new owner membership into whatever memberships the account already
+ * has. Registering used to replace the whole `tenants` array, which quietly
+ * dropped every organisation the person belonged to before.
+ */
+function withOwnerMembership(existing: unknown, tenantId: number) {
+  const rows = Array.isArray(existing) ? [...existing] : []
+  const index = rows.findIndex((row: any) => {
+    const id = row?.tenant && typeof row.tenant === 'object' ? row.tenant.id : row?.tenant
+    return id !== null && id !== undefined && Number(id) === tenantId
+  })
+  const row = { ...(index >= 0 ? rows[index] : {}), tenant: tenantId, roles: ['tenant-owner'] }
+  if (index >= 0) rows[index] = row
+  else rows.push(row)
+  return rows
+}
+
 function slugify(text: string): string {
   return text
     .toLowerCase()
@@ -84,15 +101,10 @@ export async function POST(req: NextRequest) {
         collection: 'users',
         id: user.id,
         data: {
-          role: 'admin',
+          role: 'user',
           phoneNumber: cleanPhone || user.phoneNumber || '',
           tenant: tenant.id,
-          tenants: [
-            {
-              tenant: tenant.id,
-              roles: ['tenant-admin', 'tenant-viewer'],
-            },
-          ],
+          tenants: withOwnerMembership(user.tenants, tenant.id),
         } as any,
         context: { allowRoleUpdate: true },
         overrideAccess: true,
@@ -111,15 +123,10 @@ export async function POST(req: NextRequest) {
           name: cleanName,
           email: cleanEmail,
           password: password || undefined,
-          role: 'admin',
+          role: 'user',
           phoneNumber: cleanPhone,
           tenant: tenant.id,
-          tenants: [
-            {
-              tenant: tenant.id,
-              roles: ['tenant-admin', 'tenant-viewer'],
-            },
-          ],
+          tenants: withOwnerMembership(null, tenant.id),
         } as any,
         context: { allowRoleUpdate: true },
         overrideAccess: true,

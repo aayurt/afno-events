@@ -1,6 +1,11 @@
 import type { CollectionConfig } from 'payload'
-import { isAdmin } from '@/access/admin'
 import { authenticated } from '@/access/authenticated'
+import {
+  EVENT_ROLES,
+  eventScopedAccess,
+  isPlatformAdmin,
+  tenantIdsFor,
+} from '@/access/tenancy'
 import { getStripe } from '@/utilities/stripe'
 
 export const GalleryAccess: CollectionConfig = {
@@ -8,23 +13,36 @@ export const GalleryAccess: CollectionConfig = {
   admin: {
     useAsTitle: 'id',
     group: 'Events',
-    hidden: ({ user }) => {
-      if (!user) return true
-      if (user.role === 'super-admin') return false
-      return true
-    },
+    hidden: ({ user }) => !isPlatformAdmin(user),
   },
   access: {
     create: authenticated,
-    read: ({ req }) => {
+    read: async ({ req }) => {
       if (!req.user) return false
-      if (req.user.role === 'super-admin' || req.user.role === 'admin') return true
-      return {
-        buyer: { equals: req.user.id },
+      if (isPlatformAdmin(req.user)) return true
+      const tenantIds = tenantIdsFor(req.user, EVENT_ROLES)
+      if (tenantIds.length === 0) {
+        return {
+          buyer: { equals: req.user.id },
+        } as any
       }
+      const events = await req.payload.find({
+        collection: 'events',
+        where: { tenant: { in: tenantIds } },
+        depth: 0,
+        limit: 1000,
+        pagination: false,
+        overrideAccess: true,
+      })
+      return {
+        or: [
+          { buyer: { equals: req.user.id } },
+          { event: { in: events.docs.map((doc: any) => doc.id) } },
+        ],
+      } as any
     },
-    update: isAdmin,
-    delete: isAdmin,
+    update: eventScopedAccess(EVENT_ROLES),
+    delete: eventScopedAccess(EVENT_ROLES),
   },
   endpoints: [
     {

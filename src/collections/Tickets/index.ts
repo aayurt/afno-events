@@ -2,6 +2,13 @@ import crypto from 'crypto'
 import type { CollectionConfig } from 'payload'
 import type { User } from '../../payload-types.js'
 import { checkRateLimit, rateLimitedResponse } from '@/utilities/rateLimit'
+import {
+  canAccessEvent,
+  CHECK_IN_ROLES,
+  isPlatformAdmin,
+  resolveId,
+  tenantIdsFor,
+} from '@/access/tenancy'
 import { generatePassEndpoint } from './endpoints/pass'
 
 export const Tickets: CollectionConfig = {
@@ -9,13 +16,42 @@ export const Tickets: CollectionConfig = {
   admin: {
     useAsTitle: 'code',
     group: 'Events',
+    hidden: ({ user }) => !isPlatformAdmin(user),
   },
 
   access: {
-    read: ({ req: { user } }) => {
+    read: async ({ req: { user, payload } }) => {
       if (!user) return false
-      if (user.role === 'admin' || user.role === 'super-admin') return true
-      return { order: { exists: true } }
+      if (isPlatformAdmin(user)) return true
+      const tenantIds = tenantIdsFor(user, CHECK_IN_ROLES)
+      if (tenantIds.length > 0) {
+        const events = await payload.find({
+          collection: 'events',
+          where: { tenant: { in: tenantIds } },
+          depth: 0,
+          limit: 1000,
+          pagination: false,
+          overrideAccess: true,
+        })
+        // Respect door-staff event scoping: assigned staff see only their events.
+        const visibleEventIds = events.docs
+          .filter((doc: any) => canAccessEvent(user, doc.tenant, doc.id, CHECK_IN_ROLES))
+          .map((doc: any) => doc.id)
+        if (visibleEventIds.length === 0) return false
+        return { event: { in: visibleEventIds } } as any
+      }
+      // Everything else (a fan, or a member without a door role) may read only
+      // the tickets bought on their own orders — never every ticket.
+      const orders = await payload.find({
+        collection: 'orders',
+        where: { buyer: { equals: user.id } },
+        depth: 0,
+        limit: 1000,
+        pagination: false,
+        overrideAccess: true,
+      })
+      if (orders.docs.length === 0) return false
+      return { order: { in: orders.docs.map((doc: any) => doc.id) } } as any
     },
   },
 
@@ -38,7 +74,7 @@ export const Tickets: CollectionConfig = {
       method: 'get',
       handler: async (req) => {
         const { payload, user } = req as { payload: any; user: User | null }
-        if (!user || (user.role !== 'admin' && user.role !== 'super-admin')) {
+        if (!user || tenantIdsFor(user, CHECK_IN_ROLES).length === 0) {
           return Response.json({ error: 'Forbidden' }, { status: 403 })
         }
 
@@ -63,7 +99,20 @@ export const Tickets: CollectionConfig = {
             return Response.json({ error: 'Ticket not found' }, { status: 404 })
           }
 
-          return Response.json(result.docs[0])
+          const ticket = result.docs[0] as any
+          const eventRef = resolveId(ticket.event)
+          if (!isPlatformAdmin(user)) {
+            const event = eventRef
+              ? await payload
+                  .findByID({ collection: 'events', id: eventRef, depth: 0, overrideAccess: true })
+                  .catch(() => null)
+              : null
+            if (!event || !canAccessEvent(user, event.tenant, eventRef, CHECK_IN_ROLES)) {
+              return Response.json({ error: 'Forbidden' }, { status: 403 })
+            }
+          }
+
+          return Response.json(ticket)
         } catch (error: any) {
           req.payload.logger.error(`Error looking up ticket: ${error.message}`)
           return Response.json({ error: 'Failed to look up ticket' }, { status: 500 })
@@ -75,7 +124,7 @@ export const Tickets: CollectionConfig = {
       method: 'post',
       handler: async (req) => {
         const { payload, user } = req
-        if (!user || (user.role !== 'admin' && user.role !== 'super-admin')) {
+        if (!user || tenantIdsFor(user, CHECK_IN_ROLES).length === 0) {
           return Response.json({ error: 'Forbidden' }, { status: 403 })
         }
 
@@ -94,6 +143,18 @@ export const Tickets: CollectionConfig = {
 
           if (!ticket) {
             return Response.json({ error: 'Ticket not found' }, { status: 404 })
+          }
+
+          const eventId = resolveId((ticket as any).event)
+          if (!isPlatformAdmin(user)) {
+            const event = eventId
+              ? await payload
+                  .findByID({ collection: 'events', id: eventId, depth: 0, overrideAccess: true })
+                  .catch(() => null)
+              : null
+            if (!event || !canAccessEvent(user, event.tenant, eventId, CHECK_IN_ROLES)) {
+              return Response.json({ error: 'Forbidden' }, { status: 403 })
+            }
           }
 
           if (ticket.status !== 'unused') {

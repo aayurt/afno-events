@@ -12,7 +12,7 @@ export default async function EventDiscovery() {
 
   const result = await payload.find({
     collection: 'events',
-    where: { enabled: { equals: true } },
+    where: { enabled: { equals: true }, approvalStatus: { equals: 'approved' } },
     limit: 6,
     depth: 1,
     sort: '-startDatetime',

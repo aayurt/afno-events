@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
-import { getUserTenantIDs } from '@/utilities/getUserTenantIDs'
+import {
+  canAccessEvent,
+  EVENT_ROLES,
+  isPlatformAdmin,
+  tenantIdsFor,
+} from '@/access/tenancy'
 import { displayPriceRange } from '@/utilities/pricing'
 import { sendEventApprovalEmails } from '@/emails'
 
@@ -16,21 +21,12 @@ async function resolveAuthAndEvent(req: NextRequest, idParam: string) {
     user = result?.user ?? null
   }
   if (!user) return { error: 'Unauthorized', status: 401 }
-  if (user.role !== 'admin' && user.role !== 'super-admin') return { error: 'Forbidden', status: 403 }
 
   const event = await payload.findByID({ collection: 'events', id: eventId, depth: 1 }).catch(() => null)
   if (!event) return { error: 'Event not found', status: 404 }
 
-  if (user.role !== 'super-admin') {
-    const tenantIds = getUserTenantIDs(user).map(String)
-    const eventTenant = String(
-      (event as any).tenant && typeof (event as any).tenant === 'object'
-        ? (event as any).tenant.id
-        : (event as any).tenant ?? '',
-    )
-    if (!eventTenant || !tenantIds.includes(eventTenant)) {
-      return { error: 'Forbidden', status: 403 }
-    }
+  if (!canAccessEvent(user, (event as any).tenant, eventId, EVENT_ROLES)) {
+    return { error: 'Forbidden', status: 403 }
   }
 
   return { payload, user, event, eventId }

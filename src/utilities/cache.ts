@@ -1,9 +1,21 @@
-import type { Payload } from 'payload'
+import type { Payload, Where } from 'payload'
 import type { Event } from '@/payload-types'
+
+/**
+ * Publicly visible events only: published (enabled) and approved by a reviewer.
+ *
+ * The Local API bypasses collection access control by default, so fan-facing
+ * queries that use it must apply this filter explicitly — otherwise drafts and
+ * pending submissions leak to the public site and mobile app.
+ */
+export const publishedEventWhere: Where = {
+  and: [{ enabled: { equals: true } }, { approvalStatus: { equals: 'approved' } }],
+}
 
 export const getCachedEvents = async (payload: Payload): Promise<Event[]> => {
     const events = await payload.find({
         collection: 'events',
+        where: publishedEventWhere,
         limit: 1000,
         pagination: false,
     })
@@ -26,4 +38,3 @@ export const getCachedEvent = async (
 export const invalidateEventsCache = async (id?: string | number) => {
     // No-op as Redis is removed
 }
-

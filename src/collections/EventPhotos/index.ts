@@ -1,6 +1,11 @@
 import type { CollectionConfig } from 'payload'
-import { isAdmin } from '@/access/admin'
 import { authenticated } from '@/access/authenticated'
+import {
+  EVENT_ROLES,
+  isPlatformAdmin,
+  tenantIdsFor,
+  tenantScopedAccess,
+} from '@/access/tenancy'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -12,17 +17,13 @@ export const EventPhotos: CollectionConfig = {
     group: 'Events',
     defaultColumns: ['image', 'event', 'uploader', 'status', 'createdAt'],
     listSearchableFields: ['status'],
-    hidden: ({ user }) => {
-      if (!user) return true
-      if (user.role === 'super-admin' || user.role === 'admin') return false
-      return true
-    },
+    hidden: ({ user }) => !isPlatformAdmin(user),
   },
   access: {
     create: authenticated,
     read: () => true,
-    update: isAdmin,
-    delete: isAdmin,
+    update: tenantScopedAccess(EVENT_ROLES),
+    delete: tenantScopedAccess(EVENT_ROLES),
   },
   endpoints: [
     {
@@ -30,9 +31,13 @@ export const EventPhotos: CollectionConfig = {
       method: 'post',
       handler: async (req) => {
         const { payload, user } = req
-        if (!user || (user.role !== 'admin' && user.role !== 'super-admin')) {
+        if (!user || tenantIdsFor(user, EVENT_ROLES).length === 0) {
           return Response.json({ error: 'Unauthorized' }, { status: 401 })
         }
+
+        const allowedTenantIds = isPlatformAdmin(user)
+          ? null
+          : tenantIdsFor(user, EVENT_ROLES).map(String)
 
         let body: { ids: string[]; status: string }
         try {
@@ -49,6 +54,22 @@ export const EventPhotos: CollectionConfig = {
         const results = []
         for (const id of ids) {
           try {
+            if (allowedTenantIds) {
+              const photo = await payload.findByID({
+                collection: 'event-photos',
+                id,
+                depth: 0,
+                overrideAccess: true,
+              })
+              const photoTenant =
+                photo?.tenant && typeof photo.tenant === 'object'
+                  ? photo.tenant.id
+                  : (photo as any)?.tenant
+              if (!photoTenant || !allowedTenantIds.includes(String(photoTenant))) {
+                results.push({ id, status: 'forbidden' })
+                continue
+              }
+            }
             await payload.update({
               collection: 'event-photos',
               id,

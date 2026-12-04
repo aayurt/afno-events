@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
-import { getUserTenantIDs } from '@/utilities/getUserTenantIDs'
+import {
+  MONEY_ROLES,
+  OWNER_ROLES,
+  tenantIdsFor,
+} from '@/access/tenancy'
 
 async function resolveAuthAndTenant(req: NextRequest, idParam: string) {
   const payload = await getPayload({ config: configPromise })
@@ -14,16 +18,17 @@ async function resolveAuthAndTenant(req: NextRequest, idParam: string) {
     user = result?.user ?? null
   }
   if (!user) return { error: 'Unauthorized', status: 401 }
-  if (user.role !== 'admin' && user.role !== 'super-admin') return { error: 'Forbidden', status: 403 }
 
   const tenant = await payload.findByID({ collection: 'tenants', id: tenantId, depth: 0 }).catch(() => null)
   if (!tenant) return { error: 'Tenant not found', status: 404 }
 
-  if (user.role !== 'super-admin') {
-    const tenantIds = getUserTenantIDs(user).map(String)
-    if (!tenantIds.includes(String(tenantId))) {
-      return { error: 'Forbidden', status: 403 }
-    }
+  // Editing the organisation profile needs admin/owner; deleting is below.
+  const editableIds = tenantIdsFor(user, MONEY_ROLES).map(String)
+  if (editableIds.length === 0 && user.role !== 'super-admin') {
+    return { error: 'Forbidden', status: 403 }
+  }
+  if (user.role !== 'super-admin' && !editableIds.includes(String(tenantId))) {
+    return { error: 'Forbidden', status: 403 }
   }
 
   return { payload, user, tenant, tenantId }
@@ -78,12 +83,12 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
 
   const { payload, user, tenant, tenantId } = resolved
 
-  // Deleting requires tenant-admin (not just membership) unless super-admin.
+  // Deleting requires the owner role unless super-admin.
   if (user.role !== 'super-admin') {
-    const adminIds = getUserTenantIDs(user, 'tenant-admin').map(String)
-    if (!adminIds.includes(String(tenantId))) {
+    const ownerIds = tenantIdsFor(user, OWNER_ROLES).map(String)
+    if (!ownerIds.includes(String(tenantId))) {
       return NextResponse.json(
-        { error: 'Only an organisation admin can delete it.' },
+        { error: 'Only the organisation owner can delete it.' },
         { status: 403 },
       )
     }

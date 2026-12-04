@@ -1,4 +1,5 @@
-import { isSuperAdmin, isSuperAdminAccess } from '@/access/isSuperAdmin'
+import { isSuperAdmin } from '@/access/isSuperAdmin'
+import { MONEY_ROLES } from '@/access/tenancy'
 import type { Access } from 'payload'
 
 export const filterByTenantRead: Access = (args) => {
@@ -28,7 +29,7 @@ export const canMutateTenant: Access = ({ req }) => {
       in:
         req.user?.tenants
           ?.map(({ roles, tenant }) =>
-            roles?.includes('tenant-admin')
+            MONEY_ROLES.some((role) => roles?.includes(role as never))
               ? tenant && (typeof tenant === 'string' ? tenant : tenant)
               : null,
           )

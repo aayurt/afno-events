@@ -18,9 +18,13 @@ export default async function EventGalleryPage({ params: paramsPromise }: Args) 
   const isNumeric = /^\d+$/.test(slug)
   const result = await payload.find({
     collection: 'events',
-    where: (isNumeric
-      ? { id: { equals: parseInt(slug, 10) } }
-      : { slug: { equals: slug } }) as any,
+    where: {
+      and: [
+        { enabled: { equals: true } },
+        { approvalStatus: { equals: 'approved' } },
+        isNumeric ? { id: { equals: parseInt(slug, 10) } } : { slug: { equals: slug } },
+      ],
+    } as any,
     limit: 1,
     depth: 1,
   })
@@ -78,9 +82,13 @@ export async function generateMetadata({ params: paramsPromise }: { params: Prom
   const isNumeric = /^\d+$/.test(slug)
   const result = await payload.find({
     collection: 'events',
-    where: (isNumeric
-      ? { id: { equals: parseInt(slug, 10) } }
-      : { slug: { equals: slug } }) as any,
+    where: {
+      and: [
+        { enabled: { equals: true } },
+        { approvalStatus: { equals: 'approved' } },
+        isNumeric ? { id: { equals: parseInt(slug, 10) } } : { slug: { equals: slug } },
+      ],
+    } as any,
     limit: 1,
   })
 

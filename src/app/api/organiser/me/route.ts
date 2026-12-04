@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
-import { getUserTenantIDs } from '@/utilities/getUserTenantIDs'
+import {
+  assignedEventsFor,
+  getMembershipRoles,
+  isOrganiser,
+  isPlatformAdmin,
+  permissionsFor,
+  READ_ROLES,
+  tenantIdsFor,
+} from '@/access/tenancy'
 
 /**
  * Session/tenant info for the organiser portal.
@@ -30,16 +38,16 @@ export async function GET(req: NextRequest) {
   }
 
   const role = user.role
-  if (role !== 'admin' && role !== 'super-admin') {
+  if (!isOrganiser(user)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const tenantIds = getUserTenantIDs(user)
+  const tenantIds = tenantIdsFor(user)
   let tenants: { id: number; name: string; slug: string }[] = []
 
   // Super-admins act across every organisation: no memberships means the
   // full tenant list (powers the organisation picker in the portal).
-  const listAll = role === 'super-admin' && tenantIds.length === 0
+  const listAll = isPlatformAdmin(user) && tenantIds.length === 0
   if (listAll || tenantIds.length > 0) {
     const result = await payload.find({
       collection: 'tenants',
@@ -55,6 +63,11 @@ export async function GET(req: NextRequest) {
       slug: t.slug,
       verified: Boolean(t.verified || t.status === 'verified'),
       status: t.status || (t.verified ? 'verified' : 'pending'),
+      roles: getMembershipRoles(user, t.id),
+      permissions: isPlatformAdmin(user)
+        ? permissionsFor(READ_ROLES)
+        : permissionsFor(getMembershipRoles(user, t.id)),
+      assignedEvents: assignedEventsFor(user, t.id),
     }))
   }
 
@@ -64,6 +77,7 @@ export async function GET(req: NextRequest) {
       email: user.email,
       name: user.name,
       role,
+      isPlatformAdmin: isPlatformAdmin(user),
     },
     tenants,
   })

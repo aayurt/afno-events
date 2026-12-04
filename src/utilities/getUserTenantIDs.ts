@@ -5,15 +5,17 @@ import { extractID } from './extractID'
  * Returns array of all tenant IDs assigned to a user
  *
  * @param user - User object with tenants field
- * @param role - Optional role to filter by
+ * @param role - Optional role (or roles) to filter by
  */
 export const getUserTenantIDs = (
   user: null | User,
-  role?: NonNullable<User['tenants']>[number]['roles'][number],
+  role?: string | string[],
 ): Tenant['id'][] => {
   if (!user) {
     return []
   }
+
+  const wanted = role === undefined ? undefined : Array.isArray(role) ? role : [role]
 
   // Better Auth sessions hand back serial IDs as strings ("38") but the
   // postgres adapter validates relationships as numbers — a string tenant
@@ -23,8 +25,8 @@ export const getUserTenantIDs = (
     typeof id === 'string' && /^\d+$/.test(id) ? parseInt(id, 10) : id
 
   return (
-    user?.tenants?.reduce<Tenant['id'][]>((acc, { roles, tenant }) => {
-      if (role && !roles?.includes(role)) {
+    user?.tenants?.reduce<Tenant['id'][]>((acc, { roles, tenant }: any) => {
+      if (wanted && !wanted.some((r) => (roles || []).includes(r))) {
         return acc
       }
 

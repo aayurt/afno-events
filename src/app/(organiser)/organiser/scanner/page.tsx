@@ -108,9 +108,13 @@ export default function OrganiserScannerPage() {
         return res.ok ? res.json() : null
       })
       .then((data) => {
-        if (data?.docs && Array.isArray(data.docs)) {
-          setEvents(data.docs.map((d: any) => ({ id: d.id, title: d.title })))
-        }
+        // The organiser events endpoint returns `{ events }`, not Payload's `docs`.
+        const list = Array.isArray(data?.events)
+          ? data.events
+          : Array.isArray(data?.docs)
+            ? data.docs
+            : []
+        setEvents(list.map((d: any) => ({ id: d.id, title: d.title })))
       })
       .catch(() => {})
   }, [router])

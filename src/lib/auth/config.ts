@@ -4,6 +4,7 @@ import type { BetterAuthOptions } from 'better-auth'
 import fs from 'fs'
 import path from 'path'
 import crypto from 'crypto'
+import bcrypt from 'bcrypt'
 
 function generateAppleClientSecret(): string {
   const clientId = process.env.APPLE_CLIENT_ID
@@ -51,6 +52,17 @@ export const betterAuthOptions: Partial<BetterAuthOptions> = {
   },
   session: {
     expiresIn: 60 * 60 * 24 * 30, // 30 days
+  },
+  emailAndPassword: {
+    enabled: true,
+    password: {
+      hash: async (password) => {
+        return await bcrypt.hash(password, 10)
+      },
+      verify: async ({ password, hash }) => {
+        return await bcrypt.compare(password, hash)
+      },
+    },
   },
   socialProviders: {
     google: {

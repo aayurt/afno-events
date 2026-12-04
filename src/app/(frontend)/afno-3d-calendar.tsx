@@ -202,7 +202,9 @@ export function Afno3DCalendar({ events }: Afno3DCalendarProps) {
   const weekDayLabels = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
 
   return (
-    <div className="w-full relative">
+    // Cap the calendar's footprint so it stays a compact, centred module on wide
+    // desktop screens instead of stretching across the whole container.
+    <div className="w-full max-w-[900px] mx-auto relative">
       {/* 3D Perspective Stage Container */}
       <div
         ref={calendarRef}
@@ -299,7 +301,7 @@ export function Afno3DCalendar({ events }: Afno3DCalendarProps) {
                       setSelectedDayEvents({ date: cell.date, events: cell.events, dateKey: cell.dateKey } as any)
                     }
                   }}
-                  className={`relative group rounded-[8px] sm:rounded-[10px] aspect-[4/5] sm:aspect-square flex flex-col justify-between p-1.5 sm:p-2 border transition-all duration-300 ${
+                  className={`relative group rounded-[8px] sm:rounded-[10px] aspect-[4/5] sm:aspect-square lg:aspect-[5/4] flex flex-col justify-between p-1.5 sm:p-2 border transition-all duration-300 ${
                     !cell.isCurrentMonth
                       ? 'opacity-30 border-slate-200 dark:border-white/5 bg-slate-100/40 dark:bg-slate-900/30'
                       : hasEvents

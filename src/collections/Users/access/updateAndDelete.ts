@@ -1,6 +1,7 @@
 import type { Access } from 'payload'
 
 import { getUserTenantIDs } from '../../../utilities/getUserTenantIDs'
+import { MONEY_ROLES } from '../../../access/tenancy'
 import { isSuperAdmin } from '@/access/isSuperAdmin'
 import { isAccessingSelf } from './isAccessingSelf'
 
@@ -24,7 +25,7 @@ export const updateAndDeleteAccess: Access = ({ req, id }) => {
    */
   return {
     'tenants.tenant': {
-      in: getUserTenantIDs(user, 'tenant-admin'),
+      in: getUserTenantIDs(user, MONEY_ROLES),
     },
   }
 }

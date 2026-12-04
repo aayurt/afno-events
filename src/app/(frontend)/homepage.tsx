@@ -20,6 +20,7 @@ export default async function HomePage() {
     collection: 'events',
     where: { 
       enabled: { equals: true },
+      approvalStatus: { equals: 'approved' },
     },
     limit: 30,
     depth: 1,

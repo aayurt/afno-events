@@ -49,6 +49,7 @@ export default async function OrganiserPage({ params: paramsPromise, searchParam
     where: {
       tenant: { equals: tenant.id },
       enabled: { equals: true },
+      approvalStatus: { equals: 'approved' },
     },
     limit,
     page: currentPage,

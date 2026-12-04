@@ -1,4 +1,12 @@
-import { isAdmin } from '@/access/admin'
+import {
+  canAccessEvent,
+  EVENT_ROLES,
+  eventScopedAccess,
+  isPlatformAdmin,
+  MONEY_ROLES,
+  resolveId,
+  tenantIdsFor,
+} from '@/access/tenancy'
 import { checkRateLimit, rateLimitedResponse } from '@/utilities/rateLimit'
 import type { CollectionConfig } from 'payload'
 import crypto from 'crypto'
@@ -16,13 +24,28 @@ export const Orders: CollectionConfig = {
   slug: 'orders',
   access: {
     create: () => true,
-    delete: isAdmin,
-    read: ({ req: { user } }) => {
+    delete: eventScopedAccess(MONEY_ROLES),
+    read: async ({ req: { user, payload } }) => {
       if (!user) return false
-      if (user.role === 'admin' || user.role === 'super-admin') return true
-      return { buyer: { equals: user.id } }
+      if (isPlatformAdmin(user)) return true
+      const tenantIds = tenantIdsFor(user, EVENT_ROLES)
+      if (tenantIds.length === 0) return { buyer: { equals: user.id } } as any
+      const events = await payload.find({
+        collection: 'events',
+        where: { tenant: { in: tenantIds } },
+        depth: 0,
+        limit: 1000,
+        pagination: false,
+        overrideAccess: true,
+      })
+      return {
+        or: [
+          { buyer: { equals: user.id } },
+          { event: { in: events.docs.map((doc: any) => doc.id) } },
+        ],
+      } as any
     },
-    update: isAdmin,
+    update: eventScopedAccess(EVENT_ROLES),
   },
   hooks: {
     beforeValidate: [
@@ -216,6 +239,7 @@ export const Orders: CollectionConfig = {
   admin: {
     useAsTitle: 'id',
     group: 'Events',
+    hidden: ({ user }) => !isPlatformAdmin(user),
   },
   endpoints: [
     {
@@ -369,7 +393,7 @@ export const Orders: CollectionConfig = {
         const { payload, user } = req
         const id = (req.routeParams as any)?.id
 
-        if (!user || (user.role !== 'admin' && user.role !== 'super-admin')) {
+        if (!user) {
           return Response.json({ error: 'Forbidden' }, { status: 403 })
         }
 
@@ -386,6 +410,18 @@ export const Orders: CollectionConfig = {
 
           if (!order) {
             return Response.json({ error: 'Order not found' }, { status: 404 })
+          }
+
+          if (!isPlatformAdmin(user)) {
+            const eventId = resolveId((order as any).event)
+            const event = eventId
+              ? await payload
+                  .findByID({ collection: 'events', id: eventId, depth: 0, overrideAccess: true })
+                  .catch(() => null)
+              : null
+            if (!event || !canAccessEvent(user, event.tenant, eventId, MONEY_ROLES)) {
+              return Response.json({ error: 'Forbidden' }, { status: 403 })
+            }
           }
 
           if (order.status !== 'paid') {

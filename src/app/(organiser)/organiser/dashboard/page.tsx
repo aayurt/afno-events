@@ -198,9 +198,13 @@ function getStatusBadge(event: any) {
 
 function EventCard({
   event,
+  canManage,
+  canAttendees,
   onInspectTiers,
 }: {
   event: any
+  canManage: boolean
+  canAttendees: boolean
   onInspectTiers: (event: any) => void
 }) {
   const rawStart = event.startDatetime || event.startDate || event.start_date
@@ -305,12 +309,16 @@ function EventCard({
           )}
 
           <div className="flex items-center gap-1.5">
-            <Button asChild variant="outline" size="sm" className="h-7 px-2.5 text-[11px]">
-              <Link href={`/organiser/events/${event.id}/attendees`}>Attendees</Link>
-            </Button>
-            <Button asChild variant="primary" size="sm" className="h-7 px-2.5 text-[11px]">
-              <Link href={`/organiser/events/${event.id}/edit`}>Edit</Link>
-            </Button>
+            {canAttendees && (
+              <Button asChild variant="outline" size="sm" className="h-7 px-2.5 text-[11px]">
+                <Link href={`/organiser/events/${event.id}/attendees`}>Attendees</Link>
+              </Button>
+            )}
+            {canManage && (
+              <Button asChild variant="primary" size="sm" className="h-7 px-2.5 text-[11px]">
+                <Link href={`/organiser/events/${event.id}/edit`}>Edit</Link>
+              </Button>
+            )}
           </div>
         </div>
       </div>
@@ -575,6 +583,18 @@ export default function OrganiserDashboardPage() {
 
   const activeTenant = me?.tenants?.[0]
   const isVerified = Boolean(activeTenant?.verified || activeTenant?.status === 'verified')
+  const isSuperAdmin = Boolean(me?.user?.isPlatformAdmin)
+  const permissions: string[] = Array.isArray(activeTenant?.permissions)
+    ? activeTenant.permissions
+    : []
+  const can = (permission: string) => isSuperAdmin || permissions.includes(permission)
+  const canManageEvents = can('manage-events')
+  const canViewTeam = can('view-team') || can('manage-team')
+  const canAttendees = canManageEvents || can('scan')
+  // The API reports whether this membership may see money; fall back to the
+  // permission list while metrics are still loading. Never render a fake ₨0.
+  const canViewRevenue =
+    metrics?.canViewRevenue !== undefined ? Boolean(metrics.canViewRevenue) : can('manage-money')
 
   return (
     <div className="min-h-screen bg-[#faf7f7] dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 flex flex-col selection:bg-foreground selection:text-background transition-colors duration-150">
@@ -610,6 +630,14 @@ export default function OrganiserDashboardPage() {
               Real-time ticket distributions, attendee check-in counters, and event management.
             </p>
           </div>
+          {canViewTeam && (
+            <Link
+              href="/organiser/team"
+              className="font-mono text-[11px] font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 shrink-0"
+            >
+              Team →
+            </Link>
+          )}
         </div>
 
         {/* Metrics Grid */}
@@ -635,13 +663,19 @@ export default function OrganiserDashboardPage() {
             icon={Ticket}
             isLoading={isLoading && !metrics}
           />
-          <MetricCard
-            label="Total Revenue"
-            value={metrics?.totalRevenue !== undefined ? `₨${metrics.totalRevenue.toLocaleString()}` : '₨0'}
-            sublabel="Confirmed settlements"
-            icon={TrendingUp}
-            isLoading={isLoading && !metrics}
-          />
+          {canViewRevenue && (
+            <MetricCard
+              label="Total Revenue"
+              value={
+                metrics?.totalRevenue !== null && metrics?.totalRevenue !== undefined
+                  ? `₨${metrics.totalRevenue.toLocaleString()}`
+                  : '₨0'
+              }
+              sublabel="Confirmed settlements"
+              icon={TrendingUp}
+              isLoading={isLoading && !metrics}
+            />
+          )}
         </section>
 
         {/* Event List Section */}
@@ -714,13 +748,15 @@ export default function OrganiserDashboardPage() {
                   ? `No matching events found for "${search}". Try adjusting your filters.`
                   : 'Start by creating your first event to manage tickets and scan attendees.'}
               </p>
-              <div className="pt-2">
-                <Button asChild variant="primary" size="sm">
-                  <Link href="/organiser/events/new">
-                    <Plus className="w-3.5 h-3.5 mr-1.5" /> Create Event
-                  </Link>
-                </Button>
-              </div>
+              {canManageEvents && (
+                <div className="pt-2">
+                  <Button asChild variant="primary" size="sm">
+                    <Link href="/organiser/events/new">
+                      <Plus className="w-3.5 h-3.5 mr-1.5" /> Create Event
+                    </Link>
+                  </Button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -728,6 +764,8 @@ export default function OrganiserDashboardPage() {
                 <EventCard
                   key={event.id}
                   event={event}
+                  canManage={canManageEvents}
+                  canAttendees={canAttendees}
                   onInspectTiers={setSelectedEventForTiers}
                 />
               ))}

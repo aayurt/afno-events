@@ -6,6 +6,8 @@ import * as migration_20260921_model3_organiser_approval from './20260921_model3
 import * as migration_20261003_ticket_max_per_order from './20261003_ticket_max_per_order';
 import * as migration_20261003_ticket_total_stock from './20261003_ticket_total_stock';
 import * as migration_20261003_event_order_limits from './20261003_event_order_limits';
+import * as migration_20261204_tenant_roles from './20261204_tenant_roles';
+import * as migration_20261204_moderator_role from './20261204_moderator_role';
 
 export const migrations = [
   {
@@ -47,5 +49,15 @@ export const migrations = [
     up: migration_20261003_event_order_limits.up,
     down: migration_20261003_event_order_limits.down,
     name: '20261003_event_order_limits'
+  },
+  {
+    up: migration_20261204_tenant_roles.up,
+    down: migration_20261204_tenant_roles.down,
+    name: '20261204_tenant_roles'
+  },
+  {
+    up: migration_20261204_moderator_role.up,
+    down: migration_20261204_moderator_role.down,
+    name: '20261204_moderator_role'
   },
 ];

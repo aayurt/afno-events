@@ -5,8 +5,7 @@ import fs from 'fs'
 import os from 'os'
 import path from 'path'
 import { tenantsArrayField } from '@payloadcms/plugin-multi-tenant/fields'
-import { isAdmin } from '@/access/admin'
-import { isSuperAdminAccess } from '@/access/isSuperAdmin'
+import { isModerator, isPlatformAdmin, isPlatformStaff, TENANT_ROLE_OPTIONS } from '@/access/tenancy'
 import { updateAndDeleteAccess } from './access/updateAndDelete'
 import { readAccess } from './access/read'
 import { TAG_OPTIONS } from '@/config/tags'
@@ -21,11 +20,22 @@ const defaultTenantArrayField = tenantsArrayField({
     {
       name: 'roles',
       type: 'select',
-      defaultValue: ['tenant-viewer', 'tenant-admin'],
+      defaultValue: ['tenant-viewer'],
       hasMany: true,
-      options: ['tenant-admin', 'tenant-viewer'],
+      options: TENANT_ROLE_OPTIONS,
       required: true,
-      hidden: true
+    },
+    {
+      name: 'assignedEvents',
+      type: 'relationship',
+      relationTo: 'events',
+      hasMany: true,
+      admin: {
+        description:
+          'Door staff only: events this person may scan. Leave empty to allow every event in the organisation.',
+        condition: (_data, siblingData) =>
+          Array.isArray(siblingData?.roles) && siblingData.roles.includes('tenant-check-in'),
+      },
     },
   ],
 })
@@ -47,9 +57,10 @@ export const Users: CollectionConfig = {
     delete: updateAndDeleteAccess,
     read: readAccess,
     update: updateAndDeleteAccess,
-    admin: ({ req: { user } }) => {
-      return Boolean(user && user.role === 'super-admin')
-    },
+    // The Payload admin panel is platform-only; organisers work in /organiser.
+    // Moderators need panel access to author draft events, but are not platform
+    // admins: the Users collection itself stays hidden from them below.
+    admin: ({ req: { user } }) => isPlatformStaff(user),
   },
   admin: {
     group: 'Users',
@@ -59,7 +70,7 @@ export const Users: CollectionConfig = {
       'Deleting a user moves them to Trash — use the Trash filter to restore or permanently delete. Trashed emails stay reserved: re-registering the same email fails until the trashed account is permanently deleted.',
     hidden: ({ user }) => {
       if (!user) return true
-      if (user.role === 'super-admin') return false
+      if (isPlatformAdmin(user)) return false
       return true
     },
   },
@@ -84,7 +95,7 @@ export const Users: CollectionConfig = {
       defaultValue: 'user',
       options: [
         { label: 'User', value: 'user' },
-        { label: 'Admin', value: 'admin' },
+        { label: 'Moderator', value: 'moderator' },
         { label: 'Super Admin', value: 'super-admin' },
       ],
     },
@@ -381,13 +392,20 @@ export const Users: CollectionConfig = {
         if (data.email) {
           data.email = data.email.toLowerCase()
         }
-        if (!req.context?.allowRoleUpdate) {
-          if (!req.user) {
-            data.role = 'user'
-          }
-          if (req.user && !(isAdmin({ req }) || isSuperAdminAccess({ req }))) {
-            data.role = 'user'
-          }
+        // Only platform admins may set a global role. Organiser access comes
+        // from tenant memberships, which are edited on the tenants field.
+        // Preserve a moderator's role on self-updates (otherwise saving a
+        // profile would silently demote them), but never let them escalate.
+        if (!isPlatformAdmin(req.user)) {
+          data.role = isModerator(req.user) ? 'moderator' : 'user'
+        }
+        // Memberships are organiser data, not profile data. Without this guard a
+        // signed-in user could PATCH /api/users/<own id> with tenants[] and grant
+        // themselves a role on any organisation. Trusted server code (organiser
+        // register/team routes) opts in with `context.allowRoleUpdate`.
+        if (!isPlatformAdmin(req.user) && !(req.context as any)?.allowRoleUpdate) {
+          if ('tenants' in data) delete data.tenants
+          if ('tenant' in data) delete data.tenant
         }
         if (operation === 'create') {
           // Only apply if tenants array is missing or empty

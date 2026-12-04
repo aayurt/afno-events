@@ -1,18 +1,13 @@
-import type { AccessArgs } from 'payload'
+import type { Access } from 'payload'
+import { isPlatformAdmin } from './tenancy'
 
-import type { User } from '@/payload-types'
+export { isOrganiser, isPlatformAdmin } from './tenancy'
 
-type isAdminType = (args: AccessArgs<User>) => boolean
+/**
+ * Platform-level admin. Organiser permissions are tenant-scoped and live in
+ * `@/access/tenancy` — do not add global organiser roles here.
+ */
+export const isPlatformAdminAccess: Access = ({ req }) => isPlatformAdmin(req.user)
 
-export const authenticated: isAdminType = ({ req: { user } }) => {
-  return Boolean(user)
-}
-
-export const isAdmin: isAdminType = ({ req: { user } }) => {
-  // Scenario #1 - Check if user has the 'admin' role
-  if (user && (user.role === 'admin' || user.role === 'super-admin')) {
-    return true
-  }
-
-  return false
-}
+/** @deprecated Use `isPlatformAdminAccess` (or a tenancy helper). */
+export const isAdmin = isPlatformAdminAccess

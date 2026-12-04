@@ -162,15 +162,16 @@ export default function LoginForm({
         const result = await client.getSession()
 
         if (result.data?.user) {
-          const user = result.data.user as { role?: unknown }
-          // User is logged in, check role
-          if (user.role && (user.role === requiredRole || user.role === 'super-admin' || (requiredRole === 'admin' && user.role === 'admin'))) {
-            const target = afterLoginPath === '/admin' && user.role === 'admin' ? '/organiser/dashboard' : afterLoginPath
-            router.push(target)
+          // Organiser access is tenant-based: ask the server whether this
+          // account has any membership (the panel itself is platform-only).
+          const res = await fetch('/api/organiser/me', { credentials: 'include' }).catch(
+            () => null,
+          )
+          if (res?.ok) {
+            router.push('/organiser/dashboard')
             return
-          } else {
-            setAccessDenied(true)
           }
+          setAccessDenied(true)
         }
       } catch {
         // No session, show login form
@@ -193,11 +194,10 @@ export default function LoginForm({
         return
       }
 
-      // Success - redirect to admin/dashboard depending on role
-      const session = await getClient().getSession().catch(() => null)
-      const role = (session?.data?.user as { role?: string } | undefined)?.role
-      const target = afterLoginPath === '/admin' && role === 'admin' ? '/organiser/dashboard' : afterLoginPath
-      window.location.href = target
+      // Success - organisers (tenant members) go to the portal, everyone else
+      // to the configured landing page (e.g. the platform admin panel).
+      const meRes = await fetch('/api/organiser/me', { credentials: 'include' }).catch(() => null)
+      window.location.href = meRes?.ok ? '/organiser/dashboard' : afterLoginPath
     } catch (err: any) {
       setError(err?.message || 'An unexpected error occurred')
     } finally {

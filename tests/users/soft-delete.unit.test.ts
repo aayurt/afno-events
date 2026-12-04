@@ -1,45 +1,47 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect } from 'vitest'
 
-// Import the Users collection to access the soft-delete hook
 import { Users } from '../../src/collections/Users/index'
 
-describe('Users soft-delete (beforeChange hook)', () => {
-  it('should soft-delete a user by setting deletedAt and cancel the actual delete', async () => {
-    // Arrange
-    const updatesCalled: any[] = []
-    const mockPayload: any = {
-      update: async (payload: any) => {
-        updatesCalled.push(payload)
-        return { ok: true }
-      },
-      logger: {
-        error: vi.fn(),
+/**
+ * The Users collection now relies on Payload's native trash/`deletedAt` support
+ * (`trash: true`) for soft deletes. The old custom "cancel the delete and set
+ * deletedAt" beforeChange hook was removed, so these tests pin the current
+ * behaviour: deletes are not intercepted, and related rows are cleaned up in
+ * `beforeDelete`.
+ */
+describe('Users soft-delete', () => {
+  it('uses Payload trash for soft deletes', () => {
+    expect(Users.trash).toBe(true)
+  })
+
+  it('does not cancel deletes from the beforeChange hook', async () => {
+    const beforeChange = (Users.hooks?.beforeChange as any[])[0]
+    const result = await beforeChange({
+      data: {},
+      req: { user: { id: 'admin-1', role: 'super-admin' }, context: {}, payload: {} },
+      operation: 'delete',
+      id: 'user-123',
+    })
+    expect(result).not.toBe(false)
+  })
+
+  it('cleans up related records before the user is deleted', async () => {
+    const deletes: any[] = []
+    const beforeDelete = (Users.hooks?.beforeDelete as any[])[0]
+    const req = {
+      payload: {
+        delete: async (args: any) => {
+          deletes.push(args)
+        },
       },
     }
 
-    const mockReq: any = {
-      payload: mockPayload,
-      user: { id: 'user-123', role: 'admin' },
-      headers: new Map(),
-    }
+    await beforeDelete({ id: 'user-123', req })
 
-    // The beforeChange hook is defined in Users.hooks.beforeChange[0]
-    const beforeChangeFn = (Users.hooks?.beforeChange && Users.hooks.beforeChange[0]) as Function
-
-    // Act
-    const result = await beforeChangeFn({ data: {}, req: mockReq, operation: 'delete', id: 'user-123' })
-
-    // Assert
-    // The hook should cancel the real delete by returning false
-    expect(result).toBe(false)
-    // It should perform a soft-delete by calling req.payload.update with deletedAt
-    expect(updatesCalled.length).toBe(1)
-    const updateCall = updatesCalled[0]
-    expect(updateCall).toBeDefined()
-    expect(updateCall.collection).toBe('users')
-    expect(updateCall.id).toBe('user-123')
-    expect(updateCall.data).toHaveProperty('deletedAt')
-    // The update call should include the original req for atomicity
-    expect(updateCall.req).toBe(mockReq)
+    expect(deletes.map((call) => call.collection)).toEqual([
+      'notifications',
+      'accounts',
+      'payload-preferences',
+    ])
   })
 })

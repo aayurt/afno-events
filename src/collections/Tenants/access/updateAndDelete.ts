@@ -1,5 +1,6 @@
 import { isSuperAdmin } from '@/access/isSuperAdmin'
 import { getUserTenantIDs } from '@/utilities/getUserTenantIDs'
+import { MONEY_ROLES } from '@/access/tenancy'
 import { Access } from 'payload'
 
 export const updateAndDeleteAccess: Access = ({ req }) => {
@@ -13,7 +14,7 @@ export const updateAndDeleteAccess: Access = ({ req }) => {
 
   return {
     id: {
-      in: getUserTenantIDs(req.user, 'tenant-admin'),
+      in: getUserTenantIDs(req.user, MONEY_ROLES),
     },
   }
 }

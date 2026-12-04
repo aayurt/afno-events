@@ -24,23 +24,33 @@ export function OrganiserHeader({
   const pathname = usePathname()
   const { theme, setTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
-  const [tenant, setTenant] = useState<{ name: string; verified: boolean } | null>(null)
+  const [tenant, setTenant] = useState<{
+    name: string
+    verified: boolean
+    permissions: string[]
+  } | null>(null)
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
 
   useEffect(() => {
     setMounted(true)
     fetch('/api/organiser/me')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
+        setIsPlatformAdmin(Boolean(data?.user?.isPlatformAdmin))
         if (data?.tenants?.[0]) {
           const t = data.tenants[0]
           setTenant({
             name: t.name,
             verified: Boolean(t.verified || t.status === 'verified'),
+            permissions: Array.isArray(t.permissions) ? t.permissions : [],
           })
         }
       })
       .catch(() => {})
   }, [])
+
+  const can = (permission: string): boolean =>
+    isPlatformAdmin || Boolean(tenant?.permissions?.includes(permission))
 
   const toggleTheme = () => {
     setTheme(theme === 'dark' ? 'light' : 'dark')
@@ -115,7 +125,7 @@ export function OrganiserHeader({
             </Link>
           )}
 
-          {!isAuthView && (
+          {!isAuthView && can('scan') && (
             <Link
               href="/scanner"
               title="Door QR Scanner"
@@ -170,7 +180,7 @@ export function OrganiserHeader({
             </button>
           )}
 
-          {!isAuthView && !isNewEvent && (
+          {!isAuthView && !isNewEvent && can('manage-events') && (
             <Link
               href="/organiser/events/new"
               className="h-8 px-3 inline-flex items-center gap-1.5 rounded-[4px] bg-alpine-600 hover:bg-alpine-700 text-white font-mono text-[11px] shadow-trail transition-colors ml-1 shrink-0 whitespace-nowrap"

@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { anyone } from '@/access/anyone'
 import { isSuperAdminAccess } from '@/access/isSuperAdmin'
+import { isPlatformAdmin } from '@/access/tenancy'
 
 export const Subscribers: CollectionConfig = {
   slug: 'subscribers',
@@ -14,6 +15,7 @@ export const Subscribers: CollectionConfig = {
     useAsTitle: 'email',
     group: 'Audience',
     defaultColumns: ['email', 'status', 'createdAt'],
+    hidden: ({ user }) => !isPlatformAdmin(user),
   },
   fields: [
     {

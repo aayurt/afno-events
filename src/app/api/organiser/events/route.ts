@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
-import { getUserTenantIDs } from '@/utilities/getUserTenantIDs'
+import {
+  canAccessEvent,
+  EVENT_ROLES,
+  isOrganiser,
+  isPlatformAdmin,
+  READ_ROLES,
+  tenantIdsFor,
+} from '@/access/tenancy'
 import { displayPriceRange } from '@/utilities/pricing'
 import { sendEventApprovalEmails } from '@/emails'
 
@@ -18,13 +25,16 @@ export async function POST(req: NextRequest) {
     user = result?.user ?? null
   }
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (user.role !== 'admin' && user.role !== 'super-admin') {
+  if (!isOrganiser(user)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const tenantIds = getUserTenantIDs(user)
-  if (user.role !== 'super-admin' && tenantIds.length === 0) {
-    return NextResponse.json({ error: 'No tenant assigned to organiser account' }, { status: 403 })
+  const tenantIds = tenantIdsFor(user, EVENT_ROLES)
+  if (!isPlatformAdmin(user) && tenantIds.length === 0) {
+    return NextResponse.json(
+      { error: 'Your organisation role does not allow managing events' },
+      { status: 403 },
+    )
   }
 
   const body = await req.json().catch(() => null)
@@ -32,10 +42,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Title is required' }, { status: 400 })
   }
 
-  let assignedTenant = tenantIds[0]
+  let assignedTenant: any = tenantIds[0]
   if (body.tenantId) {
     const tid = Number(body.tenantId)
-    if (user.role === 'super-admin' || tenantIds.includes(tid)) {
+    if (isPlatformAdmin(user) || tenantIds.some((id) => Number(id) === tid)) {
       assignedTenant = tid
     } else {
       return NextResponse.json({ error: 'Unauthorized tenant selection' }, { status: 403 })
@@ -64,7 +74,7 @@ export async function POST(req: NextRequest) {
     ]
   }
 
-  let isTenantVerified = user.role === 'super-admin'
+  let isTenantVerified = isPlatformAdmin(user)
   let tenantDoc: any = null
   if (!isTenantVerified && assignedTenant) {
     tenantDoc = await payload.findByID({
@@ -183,15 +193,13 @@ export async function GET(req: NextRequest) {
   }
 
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (user.role !== 'admin' && user.role !== 'super-admin') {
+  if (!isOrganiser(user)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const tenantIds = getUserTenantIDs(user)
-  if (tenantIds.length === 0) {
-    // Super-admin with no tenants sees everything; organisers with no tenant see nothing.
-    if (user.role !== 'super-admin') return NextResponse.json({ docs: [], totalDocs: 0 })
-  }
+  // Every member can list events (viewers read-only); check-in staff are then
+  // narrowed to their assigned events by canAccessEvent below.
+  const tenantIds = tenantIdsFor(user, READ_ROLES)
 
   const { searchParams } = new URL(req.url)
   const limit = Math.min(parseInt(searchParams.get('limit') || '50', 10) || 50, 100)
@@ -201,8 +209,17 @@ export async function GET(req: NextRequest) {
   const sort = searchParams.get('sort') || '-createdAt'
 
   const where: Record<string, unknown> = {}
-  if (user.role !== 'super-admin' || tenantIds.length > 0) {
+  if (!isPlatformAdmin(user) || tenantIds.length > 0) {
     where.tenant = { in: tenantIds }
+  }
+
+  // Optional narrow to one organisation (the team page's event picker).
+  const requestedTenant = Number(searchParams.get('tenantId'))
+  if (Number.isInteger(requestedTenant) && requestedTenant > 0) {
+    if (!isPlatformAdmin(user) && !tenantIds.some((id) => Number(id) === requestedTenant)) {
+      return NextResponse.json({ error: 'Unauthorized tenant selection' }, { status: 403 })
+    }
+    where.tenant = { equals: requestedTenant }
   }
 
   if (search) {
@@ -231,10 +248,13 @@ export async function GET(req: NextRequest) {
     overrideAccess: true,
   })
 
+  const visibleDocs = result.docs.filter((doc: any) =>
+    canAccessEvent(user, doc.tenant, doc.id, READ_ROLES),
+  )
   const hasMore = page < result.totalPages
 
   return NextResponse.json({
-    events: result.docs,
+    events: visibleDocs,
     totalDocs: result.totalDocs,
     page: result.page,
     totalPages: result.totalPages,

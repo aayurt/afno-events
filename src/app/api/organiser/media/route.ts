@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
-import { getUserTenantIDs } from '@/utilities/getUserTenantIDs'
+import { EVENT_ROLES, isPlatformAdmin, tenantIdsFor } from '@/access/tenancy'
 
 export async function POST(req: NextRequest) {
   const payload = await getPayload({ config: configPromise })
@@ -12,8 +12,12 @@ export async function POST(req: NextRequest) {
     user = result?.user ?? null
   }
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (user.role !== 'admin' && user.role !== 'super-admin') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const memberTenantIds = tenantIdsFor(user, EVENT_ROLES)
+  if (!isPlatformAdmin(user) && memberTenantIds.length === 0) {
+    return NextResponse.json(
+      { error: 'Your organisation role does not allow uploading media' },
+      { status: 403 },
+    )
   }
 
   let formData: FormData
@@ -42,7 +46,7 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const tenantIds = getUserTenantIDs(user)
+  const tenantIds = memberTenantIds
   let tenantId = tenantIds.length > 0 ? tenantIds[0] : null
 
   // Super-admins may file media under any organisation via an explicit
@@ -53,8 +57,7 @@ export async function POST(req: NextRequest) {
     if (!Number.isInteger(tid)) {
       return NextResponse.json({ error: 'Invalid organisation selected' }, { status: 400 })
     }
-    const isSuperAdmin = user.role === 'super-admin'
-    if (!isSuperAdmin && !tenantIds.includes(tid)) {
+    if (!isPlatformAdmin(user) && !tenantIds.some((id) => Number(id) === tid)) {
       return NextResponse.json({ error: 'Unauthorized tenant selection' }, { status: 403 })
     }
     tenantId = tid
@@ -75,7 +78,7 @@ export async function POST(req: NextRequest) {
       collection: 'media',
       data: {
         alt: file.name,
-        ...(tenantId ? { tenant: tenantId } : {}),
+        ...(tenantId ? { tenant: tenantId as number } : {}),
       },
       file: {
         data: buffer,

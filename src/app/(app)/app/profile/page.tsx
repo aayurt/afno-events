@@ -378,7 +378,7 @@ function OrdersTab({ orders, ordersPage, ordersTotalPages, onPageChange, t }: { 
             </CardContent>
           </Card>
 
-          {(userDoc?.role === 'admin' || userDoc?.role === 'super-admin') && (
+          {(userDoc?.role === 'super-admin' || (userDoc?.tenants?.length ?? 0) > 0) && (
             <Card>
               <CardHeader>
                 <CardTitle>{t('adminTools')}</CardTitle>

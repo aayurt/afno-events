@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
-import { getUserTenantIDs } from '@/utilities/getUserTenantIDs'
+import {
+  isOrganiser,
+  isPlatformAdmin,
+  MONEY_ROLES,
+  READ_ROLES,
+  tenantIdsFor,
+} from '@/access/tenancy'
 
 export async function GET(req: NextRequest) {
   const payload = await getPayload({ config: configPromise })
@@ -17,17 +23,24 @@ export async function GET(req: NextRequest) {
   }
 
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-  if (user.role !== 'admin' && user.role !== 'super-admin') {
+  if (!isOrganiser(user)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
-  const tenantIds = getUserTenantIDs(user)
-  if (tenantIds.length === 0 && user.role !== 'super-admin') {
-    return NextResponse.json({ error: 'No tenant assigned' }, { status: 403 })
+  // Every member sees the event and ticket counters; revenue and payout figures
+  // are admin/owner only.
+  const tenantIds = tenantIdsFor(user, READ_ROLES)
+  if (tenantIds.length === 0 && !isPlatformAdmin(user)) {
+    return NextResponse.json(
+      { error: 'Your organisation role does not allow viewing metrics' },
+      { status: 403 },
+    )
   }
+  const canViewRevenue =
+    isPlatformAdmin(user) || tenantIdsFor(user, MONEY_ROLES).length > 0
 
   const where: Record<string, unknown> = {}
-  if (user.role !== 'super-admin' || tenantIds.length > 0) {
+  if (!isPlatformAdmin(user) || tenantIds.length > 0) {
     where.tenant = { in: tenantIds }
   }
 
@@ -115,7 +128,8 @@ export async function GET(req: NextRequest) {
     totalEvents,
     publishedEvents,
     totalTicketsSold,
-    totalRevenue,
+    totalRevenue: canViewRevenue ? totalRevenue : null,
+    canViewRevenue,
     eventsChange,
     publishedChange,
     ticketsChange,
