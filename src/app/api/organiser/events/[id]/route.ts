@@ -8,6 +8,7 @@ import {
   tenantIdsFor,
 } from '@/access/tenancy'
 import { displayPriceRange } from '@/utilities/pricing'
+import { organiserSaveStatus } from '@/utilities/reviewState'
 import { sendEventApprovalEmails } from '@/emails'
 
 async function resolveAuthAndEvent(req: NextRequest, idParam: string) {
@@ -128,7 +129,10 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       updateData.approvalStatus = 'approved'
     } else {
       updateData.enabled = false
-      updateData.approvalStatus = 'draft'
+      // Keep the existing review state: saving a rejected or pending event
+      // without an explicit publish request must not erase the reviewer's
+      // decision. A resubmit is the `wantPublish` branch above.
+      updateData.approvalStatus = organiserSaveStatus((event as any)?.approvalStatus, false)
     }
   }
 
@@ -137,10 +141,15 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     updateData.limitOneOrderPerAccount = !!body.limitOneOrderPerAccount
   }
 
-  updateData.pricing = {
-    type: isPaid ? 'paid' : 'free',
-    priceRange: isPaid ? displayPriceRange(ticketTypes, body.pricing?.priceRange) : 'Free',
-    ticketTypes,
+  // Only rewrite pricing when the client actually sent it: a partial update
+  // (e.g. the "resubmit for review" action) must not wipe the ticket tiers by
+  // falling through to a default free admission tier.
+  if (body.pricing !== undefined) {
+    updateData.pricing = {
+      type: isPaid ? 'paid' : 'free',
+      priceRange: isPaid ? displayPriceRange(ticketTypes, body.pricing?.priceRange) : 'Free',
+      ticketTypes,
+    }
   }
 
   const updated = await payload.update({

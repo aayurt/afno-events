@@ -127,25 +127,43 @@ What is therefore **not** covered end-to-end in a browser: typing the card into 
 | id | Severity | Area | Description | Status |
 |----|----------|------|-------------|--------|
 | **D7** | **High** | `src/access/tenancy.ts` | `GET /api/organiser/events` and the organiser dashboard returned `totalDocs: 1, events: []`: `canAccessEvent()` received the **populated** tenant object (depth 1) and `findMembership()` compared `String({...})` against the tenant id, so no membership ever matched. Organisers saw an empty dashboard for events they own. | **Fixed** — `findMembership` now normalises the relationship through `resolveId()`; regression test added (`tests/roles/access-matrix.test.ts`, "accepts a populated tenant relationship as well as its id"). |
-| D1 | Medium | Organiser dashboard | `getStatusBadge()` in `src/app/(organiser)/organiser/dashboard/page.tsx:182` has no `rejected` branch, so a rejected event is labelled **"Draft"** — the organiser cannot tell rejection from never-submitted. | Open |
-| D1b | Medium | `src/app/api/organiser/events/[id]/route.ts:119` | Saving a `rejected` event silently rewrites `approval_status` to `draft`, erasing the rejection. The organiser loses the audit trail and the reviewer's intent. | Open |
-| D2 | Medium | Organiser dashboard | Filter option "In Review" sends `status=scheduled`, which the API maps to `enabled=true AND approval_status=pending_review`. Pending submissions always have `enabled=false`, so the filter can never return anything. | Open |
-| D3 | Low | Organiser dashboard | The rejected event's edit page shows no status, no rejection reason and no "resubmit" affordance; the organiser only learns of rejection by email. | Open |
+| D1 | Medium | Organiser dashboard | `getStatusBadge()` in `src/app/(organiser)/organiser/dashboard/page.tsx:182` has no `rejected` branch, so a rejected event is labelled **"Draft"** — the organiser cannot tell rejection from never-submitted. | **Fixed** — a rejected event now renders a red **Rejected** badge; verified in the browser against three fixture events (rejected / in review / draft). |
+| D1b | Medium | `src/app/api/organiser/events/[id]/route.ts:119` | Saving a `rejected` event silently rewrites `approval_status` to `draft`, erasing the rejection. The organiser loses the audit trail and the reviewer's intent. | **Fixed** — the status rules moved into `src/utilities/reviewState.ts` (`organiserSaveStatus`) and are used by both the route and the `beforeChange` hook: a plain save keeps `rejected`/`pending_review`, only an explicit publish (re)submits. Unit-tested in `tests/events/review-state.test.ts`. |
+| D2 | Medium | Organiser dashboard | Filter option "In Review" sends `status=scheduled`, which the API maps to `enabled=true AND approval_status=pending_review`. Pending submissions always have `enabled=false`, so the filter can never return anything. | **Fixed** — the filter is driven by `approvalStatus` (`draft` / `pending_review` / `rejected` / `published`) and the dropdown gained a **Rejected** option; `status=scheduled` still works as an alias. Verified for all four values. |
+| D3 | Low | Organiser dashboard | The rejected event's edit page shows no status, no rejection reason and no "resubmit" affordance; the organiser only learns of rejection by email. | **Mostly fixed** — the edit page now shows a red "Rejected — not published" banner with a **Resubmit for review** button (and an amber "In review" banner), and a status-only PATCH no longer wipes the ticket tiers. A reviewer's written reason still needs a new field on Events (schema change), so it is not shown yet. |
 | D4 | Low | `/admin/collections/users` | The user form has no password field, so a staff member provisioned from the admin panel has no credentials; they must self-register first and be promoted afterwards. | Open |
 | D5 | Medium | `/admin/login` | Any logged-in user with at least one tenant membership is redirected from `/admin/login` to `/organiser/dashboard`, so staff (super-admin and moderator alike) cannot reach the admin panel by logging in normally — they must navigate to `/admin` manually. | Open |
 | D6 | Medium | Registration | New users are auto-added as `tenant-viewer` to the shared `Default` tenant (26). That stray membership made event creation fail with `Unauthorized tenant selection` for the new organiser until the row was removed, and it also pulls every signup into the "has a membership → organiser portal" branch of `D5`. | Open (worked around for this test) |
 | D8 | Low | Moderator create form | `applyModeratorDraftRules` forces `draft` on **create**, discarding an explicit "Pending Admin Review" selection. The moderator must save, reopen and save again to submit — the UI gives no indication the submission was dropped. | Open (behaviour is by design; UX is the issue) |
-| D9 | Low | Public event page | A bookable paid event still renders the "PRICE — Coming soon!" block above the tier price/CTA. | Open |
-| D10 | Low | Checkout session | `success_url` / `cancel_url` are built as `NEXT_PUBLIC_SERVER_URL + '/app/orders/…'`; with the configured trailing slash the result is `http://localhost:3000//app/orders/99/success` (double slash). Works on Next locally, but fragile. | Open |
+| D9 | Low | Public event page | A bookable paid event still renders the "PRICE — Coming soon!" block above the tier price/CTA. | **Fixed** — the literal string was the event's stored `pricing.priceRange` (`"Coming soon!"`), not hard-coded copy. Every price display (event page, organiser profile, discovery cards, dashboard cards) now goes through `displayPriceRange()`, which prefers the real ticket tiers; `/app/events/35` renders "From £15". |
+| D10 | Low | Checkout session | `success_url` / `cancel_url` are built as `NEXT_PUBLIC_SERVER_URL + '/app/orders/…'`; with the configured trailing slash the result is `http://localhost:3000//app/orders/99/success` (double slash). Works on Next locally, but fragile. | **Fixed** — `getServerSideURL()` strips trailing slashes (commit `6b25f9a`), pinned by `tests/url/get-server-side-url.test.ts`. |
 
 ---
+
+### Fixes applied on 2026-12-06 (D1, D1b, D2, D3, D9, D10)
+
+Verified against a dedicated fixture (dev tenant `QA Review Fixture` (47), user 161,
+events 58–60 in the `rejected` / `pending_review` / `draft` states), created by
+`scripts/qa-review-fixture.ts`.
+
+| Check | Result |
+| --- | --- |
+| Dashboard badges | `Rejected` / `In Review` / `Draft` render per event (previously rejected read "Draft") |
+| Filter `status=rejected` / `pending_review` / `draft` / `published` | each returns exactly the matching events; legacy `scheduled` still returns the pending one |
+| PATCH `{enabled:false,publish:false}` on a rejected event | `approval_status` stays `rejected`, title edit saved |
+| PATCH `{publish:true}` on a rejected event | becomes `pending_review`, stays unpublished |
+| Status-only PATCH | ticket tiers unchanged (previously any partial update reset pricing to a free tier) |
+| Edit page for a rejected event | red banner + **Resubmit for review**; clicking it flips the event to `pending_review` and the banner to "In review — not yet public" |
+| Public page for event 35 (`priceRange: "Coming soon!"`) | renders "From £15"; the placeholder survives only inside the serialised props |
+
+Evidence screenshots: `docs/qa/evidence/2026-12-06/`.
 
 ## 6. Regression status
 
 ```
 pnpm exec vitest run
-Test Files  9 passed | 1 skipped (10)
-     Tests  81 passed | 3 skipped (84)
+Test Files  11 passed | 1 skipped (12)
+      Tests  87 passed | 3 skipped (90)
 ```
 
 New in this run:
@@ -153,6 +171,8 @@ New in this run:
 | Suite | What it pins down |
 |-------|-------------------|
 | `tests/roles/access-matrix.test.ts` (+1 test) | `hasTenantRole`, `getMembershipRoles`, `canAccessEvent` and `assignedEventsFor` resolve a **populated** tenant relationship, not just a numeric id (regression for `D7`). |
+| `tests/events/review-state.test.ts` (new, 4 tests) | `organiserSaveStatus()`: an edit keeps `rejected`/`pending_review`, only an explicit publish submits (regression for `D1b`). |
+| `tests/url/get-server-side-url.test.ts` (new, 2 tests) | `getServerSideURL()` never ends in `/`, so a path appended to it has no double slash (regression for `D10`). |
 | `tests/payments/stripe-test-cards.test.ts` (new, 2 live tests) | Real Stripe test-mode API: **`4242 4242 4242 4242`** settles a £15 GBP PaymentIntent, the webhook handler flips the order to `paid` and issues exactly one `unused` ticket; **`4000 0000 0000 0002`** is declined (`card_declined` / `generic_decline`) and the order stays `pending` with no PaymentIntent and no tickets. The successful charge is refunded at the end so the shared test account stays clean. |
 
 `tests/payments` needs a test-mode key (read from `.env`); it self-skips when the key is missing or not `sk_test_…`, and `SKIP_STRIPE_NETWORK=1` forces it off. Run it alone with:

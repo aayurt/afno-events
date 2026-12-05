@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, ExternalLink, Loader2, Users } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, ExternalLink, Loader2, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EventForm, EventFormData } from '@/components/organiser/EventForm'
@@ -18,6 +18,9 @@ export default function EditEventPage() {
   const [error, setError] = useState<string | null>(null)
   const [eventData, setEventData] = useState<EventFormData | null>(null)
   const [isTenantVerified, setIsTenantVerified] = useState(true)
+  const [approvalStatus, setApprovalStatus] = useState<string>('draft')
+  const [resubmitting, setResubmitting] = useState(false)
+  const [resubmitError, setResubmitError] = useState<string | null>(null)
 
   useEffect(() => {
     fetch('/api/organiser/me', { credentials: 'include' })
@@ -44,6 +47,7 @@ export default function EditEventPage() {
         if (!res.ok) throw new Error('Failed to load event')
         const data = await res.json()
         if (!active) return
+        setApprovalStatus(data.approvalStatus || 'draft')
 
         const cover = typeof data.coverImage === 'object' ? data.coverImage : null
         setEventData({
@@ -87,6 +91,32 @@ export default function EditEventPage() {
     }
 
     router.push('/organiser/dashboard')
+  }
+
+  // Status-only update: the PATCH endpoint leaves pricing untouched when it is
+  // not supplied, so this resubmits the current event without re-sending the
+  // whole form.
+  const handleResubmit = async (wantPublish: boolean) => {
+    setResubmitting(true)
+    setResubmitError(null)
+    try {
+      const res = await fetch(`/api/organiser/events/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ publish: wantPublish }),
+        credentials: 'include',
+      })
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: 'Failed to resubmit event' }))
+        throw new Error(err.error || 'Failed to resubmit event')
+      }
+      const updated = await res.json().catch(() => null)
+      setApprovalStatus(updated?.approvalStatus || (isTenantVerified ? 'approved' : 'pending_review'))
+    } catch (err: any) {
+      setResubmitError(err.message || 'Failed to resubmit event')
+    } finally {
+      setResubmitting(false)
+    }
   }
 
   if (loading) {
@@ -180,6 +210,46 @@ export default function EditEventPage() {
             </Button>
           </div>
         </div>
+
+        {approvalStatus === 'rejected' && (
+          <div className="rounded-[6px] border border-rose-500/40 bg-rose-500/5 dark:bg-rose-500/10 p-4 sm:p-5">
+            <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+              <div className="space-y-1">
+                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                  Rejected — not published
+                </p>
+                <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+                  A platform admin rejected this event, so it is not visible to the public. Make the
+                  requested changes and resubmit it for review.
+                </p>
+                {resubmitError && (
+                  <p className="font-mono text-[11px] text-rose-600 dark:text-rose-400">{resubmitError}</p>
+                )}
+              </div>
+              <Button
+                size="sm"
+                disabled={resubmitting}
+                onClick={() => handleResubmit(true)}
+                className="gap-1.5 font-mono text-xs h-8 rounded-[4px] shrink-0"
+              >
+                {resubmitting ? <Loader2 size={13} className="animate-spin" /> : <ArrowUpRight size={13} />}
+                Resubmit for review
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {approvalStatus === 'pending_review' && (
+          <div className="rounded-[6px] border border-amber-500/40 bg-amber-500/5 dark:bg-amber-500/10 p-4">
+            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+              In review — not yet public
+            </p>
+            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300 mt-1">
+              Waiting for a platform admin to approve this event. Edits are saved without losing
+              your place in the queue.
+            </p>
+          </div>
+        )}
 
         <EventForm
           initial={eventData}

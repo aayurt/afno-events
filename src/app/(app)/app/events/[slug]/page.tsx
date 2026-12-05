@@ -21,6 +21,7 @@ import { getScopedI18n } from '@/locales/server'
 import { getCardImageUrl } from '@/utilities/getCardImageUrl'
 import { getEventTierAvailability } from '@/utilities/ticketAvailability'
 import { formatEventDateLong, formatEventTime } from '@/utilities/formatEventDate'
+import { displayPriceRange } from '@/utilities/pricing'
 
 type Args = {
   params: Promise<{ slug: string }>
@@ -56,6 +57,14 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
   if (!event) notFound()
 
   const e = event as any
+
+  // Prefer the real ticket tiers over the stored display string: an event whose
+  // price was never entered keeps a placeholder like "Coming soon!" in
+  // `priceRange`, which must not be shown once the paid tiers are known.
+  const priceLabel =
+    e.pricing?.type === 'paid'
+      ? displayPriceRange(e.pricing?.ticketTypes as any, e.pricing?.priceRange)
+      : t('free')
 
   const start = e.startDatetime ? new Date(e.startDatetime) : null
   const eventStatus = getEventStatus(e.startDatetime, e.endDatetime)
@@ -165,7 +174,7 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
           <div className="flex-1 min-w-0">
             <p className="text-xs text-muted-foreground truncate font-mono">{e.title}</p>
             <p className="font-bold text-alpine-600 font-mono text-sm">
-              {e.pricing?.priceRange || (e.pricing?.type === 'free' ? t('free') : t('na'))}
+              {priceLabel}
             </p>
           </div>
           <a href="#ticket-card">
@@ -258,7 +267,7 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
                 <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">{t('price')}</div>
                 <div className="mt-2">
                   <div className="font-bold text-lg sm:text-xl leading-tight text-alpine-600 font-mono">
-                    {e.pricing?.priceRange || (e.pricing?.type === 'free' ? t('free') : t('na'))}
+                    {priceLabel}
                   </div>
                   <div className="text-xs text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
                     {e.isBookable !== false ? 'Booking Open' : 'Announcement'}
@@ -442,7 +451,7 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
                 <div>
                   <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">{t('price')}</p>
                   <p className="text-3xl font-black text-alpine-600 font-mono mt-1">
-                    {e.pricing?.priceRange || (e.pricing?.type === 'free' ? t('free') : t('na'))}
+                    {priceLabel}
                   </p>
                 </div>
 

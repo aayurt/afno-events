@@ -227,14 +227,19 @@ export async function GET(req: NextRequest) {
   }
 
   if (status !== 'all') {
+    // Filter on the review state, not on `enabled`: a submission awaiting
+    // review is deliberately unpublished, so an `enabled=true` clause here
+    // could never match anything.
     if (status === 'published') {
       where.enabled = { equals: true }
       where.approvalStatus = { equals: 'approved' }
     } else if (status === 'draft') {
       where.enabled = { equals: false }
-    } else if (status === 'scheduled') {
-      where.enabled = { equals: true }
+      where.approvalStatus = { equals: 'draft' }
+    } else if (status === 'pending_review' || status === 'scheduled') {
       where.approvalStatus = { equals: 'pending_review' }
+    } else if (status === 'rejected') {
+      where.approvalStatus = { equals: 'rejected' }
     }
   }
 

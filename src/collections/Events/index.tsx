@@ -12,6 +12,7 @@ import { sendFCMTopicNotification } from '@/utilities/sendFCMNotification'
 import { sendEventApprovalEmails } from '@/emails/eventApproval'
 import { getCachedEvents } from '@/utilities/cache'
 import { APIError, type CollectionConfig } from 'payload'
+import { organiserSaveStatus } from '@/utilities/reviewState'
 import { getStripe } from '@/utilities/stripe'
 import { TAG_OPTIONS } from '@/config/tags'
 import { applyModeratorDraftRules } from './moderatorRules'
@@ -85,7 +86,10 @@ export const Events: CollectionConfig = {
                 : Boolean((originalDoc as any)?.enabled)
             if (!verified) {
               data.enabled = false
-              data.approvalStatus = requestedEnabled ? 'pending_review' : 'draft'
+              data.approvalStatus = organiserSaveStatus(
+                (originalDoc as any)?.approvalStatus,
+                requestedEnabled,
+              )
             } else if ((originalDoc as any)?.approvalStatus !== 'rejected') {
               data.approvalStatus = 'approved'
             }

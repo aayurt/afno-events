@@ -17,3 +17,6 @@ public/sitemap*.xml
 serviceAccountKey.json
 direct-deploy.sh
 opencode.json
+
+# local QA harness (dev server HOME, browser state)
+.qa-home/

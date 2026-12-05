@@ -6,6 +6,7 @@ import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 import Link from 'next/link'
 import { getCardImageUrl } from '@/utilities/getCardImageUrl'
+import { displayPriceRange } from '@/utilities/pricing'
 
 export default async function EventDiscovery() {
   const payload = await getPayload({ config: configPromise })
@@ -79,7 +80,7 @@ export default async function EventDiscovery() {
                         </div>
                       )}
                       <div className="absolute top-4 right-4 z-10 bg-primary/90 backdrop-blur-md text-primary-foreground px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider">
-                        {event.pricing?.type === 'paid' ? event.pricing.priceRange || 'Paid' : 'Free'}
+                        {event.pricing?.type === 'paid' ? displayPriceRange(event.pricing?.ticketTypes, event.pricing?.priceRange) : 'Free'}
                       </div>
                     </div>
                     <CardHeader className="space-y-3">

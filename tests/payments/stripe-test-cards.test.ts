@@ -52,9 +52,16 @@ const stripeRequest = async (pathname: string, params: Record<string, string | n
   return { status: response.status, json: (await response.json()) as any }
 }
 
+// A per-run database file: a shared in-memory database would collide with the
+// other suites that push the same schema in the same vitest process.
+const DB_FILE = path.join(
+  process.env.TMPDIR || '/tmp',
+  `afno-stripe-cards-${process.pid}-${Date.now()}.db`,
+)
+
 const testConfig = buildConfig({
   secret: 'test-secret',
-  db: sqliteAdapter({ client: { url: 'file::memory:?cache=shared' } }),
+  db: sqliteAdapter({ client: { url: `file:${DB_FILE}` } }),
   collections: [
     {
       slug: 'users',
@@ -82,6 +89,9 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await payload.destroy()
+  for (const suffix of ['', '-wal', '-shm']) {
+    fs.rmSync(`${DB_FILE}${suffix}`, { force: true })
+  }
 })
 
 const createPendingOrder = async (totalAmount: number, items: any[]) => {
