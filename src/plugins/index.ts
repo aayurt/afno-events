@@ -249,7 +249,12 @@ export const plugins: Plugin[] = [
   multiTenantPlugin<Config>({
     collections: {
       posts: {},
-      users: {},
+      // Fan accounts belong to no organisation, so `users.tenant` has to stay
+      // optional. The plugin's own tenant field is always required, so for
+      // users it is declared by hand in the Users collection instead (see the
+      // `tenant` field there) and the plugin only contributes its access and
+      // base filters.
+      users: { customTenantField: true },
       media: {},
       events: {},
       'event-photos': {},

@@ -425,7 +425,6 @@ export interface Category {
  */
 export interface User {
   id: number;
-  tenant?: (number | null) | Tenant;
   email: string;
   emailVerified?: boolean | null;
   name?: string | null;
@@ -475,6 +474,10 @@ export interface User {
     | number
     | boolean
     | null;
+  /**
+   * Optional. The organisation a staff or organiser account is scoped to; leave empty for fan accounts.
+   */
+  tenant?: (number | null) | Tenant;
   tenants?:
     | {
         tenant: number | Tenant;
@@ -1870,7 +1873,6 @@ export interface CategoriesSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
-  tenant?: T;
   email?: T;
   emailVerified?: T;
   name?: T;
@@ -1887,6 +1889,7 @@ export interface UsersSelect<T extends boolean = true> {
       };
   subscribedCategories?: T;
   fcmTokens?: T;
+  tenant?: T;
   tenants?:
     | T
     | {

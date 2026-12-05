@@ -146,6 +146,26 @@ export const Users: CollectionConfig = {
       },
     },
     {
+      // Optional on purpose: fan accounts belong to no organisation. Organiser
+      // flows set it alongside the membership (see the organiser register and
+      // team routes); the multi-tenant plugin is told not to add its own
+      // required copy of this field (`users: { customTenantField: true }`).
+      name: 'tenant',
+      type: 'relationship',
+      relationTo: 'tenants',
+      index: true,
+      label: 'Assigned Tenant',
+      access: {
+        read: () => true,
+        update: ({ req }) => isPlatformStaff(req.user),
+      },
+      admin: {
+        position: 'sidebar',
+        description:
+          'Optional. The organisation a staff or organiser account is scoped to; leave empty for fan accounts.',
+      },
+    },
+    {
       ...defaultTenantArrayField,
       label: 'Tenants',
       admin: {
@@ -382,7 +402,7 @@ export const Users: CollectionConfig = {
   ],
   hooks: {
     beforeChange: [
-      async ({ data, req, operation }) => {
+      async ({ data, req }) => {
         if (typeof data.image === 'string' && !/^\d+$/.test(data.image)) {
           // Social providers (Google/Apple) supply an avatar URL string, but the
           // users.image field is an upload (media) relationship. A URL string
@@ -407,35 +427,17 @@ export const Users: CollectionConfig = {
           if ('tenants' in data) delete data.tenants
           if ('tenant' in data) delete data.tenant
         }
-        if (operation === 'create') {
-          // Only apply if tenants array is missing or empty
-          if (!data.tenants || data.tenants.length === 0) {
-            const getTenant = await req.payload.find({
-              collection: 'tenants',
-              where: {
-                slug: {
-                  equals: 'default',
-                },
-              },
-              limit: 1,
-            })
-
-            if (getTenant.docs[0]) {
-              data.tenants = [
-                {
-                  tenant: getTenant.docs[0].id,
-                  roles: ['tenant-viewer'],
-                },
-              ]
-              // Also set the singular tenant field added by the multi-tenant plugin
-              data.tenant = getTenant.docs[0].id
-            } else {
-              req.payload.logger.warn(
-                'No "default" tenant found. User created without tenant assignment.',
-              )
-            }
-          }
-        }
+        // Accounts are created without a membership on purpose. This hook used
+        // to add every new user as a `tenant-viewer` of the "Default" tenant 26,
+        // which made buyers look like organisers (`/api/organiser/me` answered
+        // 200 for them), sent them to the organiser portal at login, and left
+        // the singular `tenant` field pointing at an organisation they never
+        // joined — the cause of "Unauthorized tenant selection" when someone
+        // registered as an organiser afterwards.
+        //
+        // A membership now comes from exactly two places: the organiser
+        // registration/team endpoints (which opt in with
+        // `context.allowRoleUpdate`) or a platform admin editing the user.
         return data
       },
     ],

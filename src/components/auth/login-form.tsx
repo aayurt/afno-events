@@ -135,6 +135,13 @@ function LoginThemeToggle() {
   )
 }
 
+/**
+ * Global roles that belong in the Payload admin panel. Declared here rather
+ * than read from config because this view is rendered without the plugin's
+ * login options (see `isStaffSession`).
+ */
+const PLATFORM_STAFF_ROLES = ['super-admin', 'moderator']
+
 export default function LoginForm({
   authClient: providedClient,
   title = 'Sign in to Payload',
@@ -155,6 +162,32 @@ export default function LoginForm({
   const [accessDenied, setAccessDenied] = useState(false)
   const [checkingSession, setCheckingSession] = useState(true)
 
+  /**
+   * Whether the session belongs to platform staff, who belong in the panel.
+   *
+   * This decides which door a signed-in account comes back to: staff land on
+   * `afterLoginPath` (the admin panel), tenant members on the organiser portal.
+   * It used to be decided by "has a tenant membership", which sent super-admins
+   * and moderators who also belonged to an organisation — and every buyer, back
+   * when sign-up auto-joined the Default tenant — into the organiser portal
+   * instead of the panel.
+   *
+   * `requiredRole` is honoured, but the platform roles are also checked
+   * directly: Payload renders this view without the plugin's `login` options,
+   * so `requiredRole` falls back to its default rather than the configured
+   * `['super-admin', 'moderator']`.
+   */
+  const isStaffSession = (user: { role?: unknown } | null | undefined) => {
+    const owned = (Array.isArray(user?.role) ? user.role : [user?.role]).filter(Boolean) as string[]
+    if (owned.some((role) => PLATFORM_STAFF_ROLES.includes(role))) return true
+    if (!requiredRole) return false
+    const required = Array.isArray(requiredRole) ? requiredRole : [requiredRole]
+    if (required.length === 0) return false
+    return requireAllRoles
+      ? required.every((role) => owned.includes(role))
+      : required.some((role) => owned.includes(role))
+  }
+
   useEffect(() => {
     async function checkSession() {
       try {
@@ -162,8 +195,11 @@ export default function LoginForm({
         const result = await client.getSession()
 
         if (result.data?.user) {
-          // Organiser access is tenant-based: ask the server whether this
-          // account has any membership (the panel itself is platform-only).
+          if (isStaffSession(result.data.user as { role?: unknown })) {
+            router.push(afterLoginPath)
+            return
+          }
+          // Not staff: organisers (tenant members) continue in the portal.
           const res = await fetch('/api/organiser/me', { credentials: 'include' }).catch(
             () => null,
           )
@@ -194,8 +230,17 @@ export default function LoginForm({
         return
       }
 
-      // Success - organisers (tenant members) go to the portal, everyone else
-      // to the configured landing page (e.g. the platform admin panel).
+      // Success. Staff go to the configured landing page (the admin panel),
+      // organisers to the portal, everyone else to the panel's access-denied
+      // notice — the panel is platform-only, so there is nowhere else to send
+      // them from here.
+      const session = await getClient()
+        .getSession()
+        .catch(() => null)
+      if (isStaffSession(session?.data?.user as { role?: unknown } | undefined)) {
+        window.location.href = afterLoginPath
+        return
+      }
       const meRes = await fetch('/api/organiser/me', { credentials: 'include' }).catch(() => null)
       window.location.href = meRes?.ok ? '/organiser/dashboard' : afterLoginPath
     } catch (err: any) {
