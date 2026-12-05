@@ -167,6 +167,32 @@ Post-deploy checks:
 | Production data that motivated D9 | event 39 (`paid`, `priceRange: "Coming Soon!"`, unpublished) now renders through `displayPriceRange()` |
 | Production data that motivated D2 | event 49 is `pending_review`, the state the old "In Review" filter could never match |
 
+## Third deploy: 2026-12-06 (D5, D6)
+
+Shipped commit `1e9a062` with `build-local.sh`. No migration: `users.tenant_id`
+was already nullable on Neon, and the change only makes the plugin stop
+insisting on a value.
+
+| Check | Result |
+| --- | --- |
+| Deploy | sharp/bcrypt verified, no `Mach-O` binaries, PM2 reloaded 88/89, health check 200 |
+| `/`, `/app/events`, `/organiser/login`, `/admin/login`, `/api/events` | 200 |
+| Old hook in the bundle | `grep "No \"default\" tenant found"` → no hits (hook gone) |
+| New field in the bundle | the optional tenant description ships in `chunks/1612.js` |
+| Live sign-up on production | new account `user`, `tenant_id` NULL, **0** memberships (then deleted again) |
+
+### Data cleanup (D6)
+
+`scripts/cleanup-default-tenant-memberships.sql` removed the memberships the old
+hook had created: 80 `users_tenants` rows (all `tenant-viewer`, all on the empty
+`Default` tenant 26, all held by global `user` accounts, none of whom had any
+other organisation) plus their 80 role rows, and cleared the 80 `users.tenant_id`
+values that pointed at tenant 26.
+
+Reversible: the dropped rows are copied to `users_tenants_default_cleanup_20261206`
+and `users_tenants_roles_default_cleanup_20261206` before deletion. Post-run:
+13 organisation memberships remain, 0 rows reference the Default tenant.
+
 ## Still open (needs a product/ops decision)
 
 1. **Payments cannot go live as configured.** Production `.env` holds an
