@@ -103,21 +103,62 @@ strips trailing slashes; production now serves
 - No new `42P01` / bcrypt errors since the fix; no QA/test rows exist on Neon.
 - No `localhost:3000` left in production HTML.
 
+## Follow-up: checkout sync and migration reconciliation
+
+The production git checkout (`/var/www/vhosts/afnoevents.co.uk`) was 105 commits
+behind with 102 locally modified files (mostly formatter noise — trailing
+semicolons — plus commented-out tenant-domain routing). It no longer serves
+traffic, but `payload migrate:status` reads `src/migrations` from it, so its
+state was misleading.
+
+Done:
+
+- backed up the dirty tree to `/root/backups/checkout-dirty-20261205T175433Z.tar.gz`
+  and to `git stash` (`pre-sync snapshot 20261205T175433Z`), then
+  `git fetch && git reset --hard origin/main` → checkout now at `1c06d7d`, clean;
+- the checkout's `node_modules` predates the new dependencies, so the Payload
+  CLI cannot run there until someone runs `pnpm install` (the deployed app is
+  unaffected — it runs from the rsynced standalone).
+
+Migrations were then reconciled against Neon (dump first:
+`.db-backups/afno-prod-premigrate-20261205T175316Z.sql`):
+
+| Migration | Action | Why |
+| --- | --- | --- |
+| `20260210_080957` | baselined | bare `CREATE TYPE/TABLE`; schema came from the original `dev` push |
+| `20260226_085456` | baselined | bare `CREATE TABLE`; tenants/users_tenants* already exist |
+| `20260915_add_subscribers` | version tables created, then baselined | `subscribers` existed, `_subscribers_v*` did not |
+| `20260921_model3_organiser_approval` | baselined | columns exist; its `UPDATE … SET status='verified'` would have wrongly verified the 7 pending tenants |
+| `20261003_event_order_limits` | applied | `ADD COLUMN IF NOT EXISTS` |
+| `20261003_ticket_max_per_order` | applied | idempotent |
+| `20261003_ticket_total_stock` | applied | idempotent |
+| `20261204_moderator_role` | applied | enum value |
+| `20261204_tenant_roles` | applied | creates `users_tenants_assigned_events` + enum values |
+
+`payload migrate` itself could not be used: run from a Mac it hung with no
+output (interactive prompt, no TTY) and on the VPS the checkout's
+`node_modules` no longer matches. The idempotent DDL of the five unapplied
+migrations was executed verbatim through `psql` in a transaction and the
+matching `payload_migrations` rows were written (batch 3), so
+`payload migrate:status` now reports **Ran: Yes** for all 10 files.
+
+Tenant approval state was preserved (7 `pending`, 27 `verified` before and
+after). Production re-checked afterwards: `/`, `/app/events`,
+`/app/events/48`, `/app/tickets`, `/admin`, `/api/events` all 200.
+
 ## Still open (needs a product/ops decision)
 
-1. **Payments cannot go live as configured.** Production `payload.config.ts` has
-   `isTestKey: true` and `.env` holds an `sk_test_…` key with an empty
-   `STRIPE_WEBHOOK_SECRET`. With an empty secret `@payloadcms/plugin-stripe`
-   skips signature verification *and* event handling, so real Stripe events are
-   ignored: orders are only ever marked paid by the browser return trip.
-   Going live needs live keys, a dashboard webhook secret in `.env`, and the
-   `isTestKey` flag flipped.
-2. **The server git checkout is 105 commits behind and dirty.** It is no longer
-   used to serve code (only the rsync'd standalone runs), but `payload
-   migrate:status` reads `src/migrations` from it, so its output is misleading.
-   Re-clone or `git reset --hard` it before the next schema work.
-3. **Formal migrations were never run against Neon.** The schema now satisfies
-   the deployed code, but the pending-migration list should be reconciled so the
-   next schema change is not another manual patch.
-4. Product defects D1–D6, D8–D10 from `2026-12-05-e2e-test-report.md` remain open
+1. **Payments cannot go live as configured.** Production `.env` holds an
+   `sk_test_…` key with an empty `STRIPE_WEBHOOK_SECRET`. With an empty secret
+   `@payloadcms/plugin-stripe` skips signature verification *and* event
+   handling, so Stripe events are ignored entirely and orders are only ever
+   marked paid by the browser return trip. Going live needs an `sk_live_…` key
+   plus the dashboard webhook secret for
+   `https://afnoevents.co.uk/api/stripe/webhooks`. `isTestKey: true` in
+   `payload.config.ts` only changes admin UI links to the Stripe dashboard, not
+   payment behaviour, but it should be flipped at the same time.
+2. **The production checkout's `node_modules` is stale.** The checkout itself is
+   now at `origin/main` and clean; run `pnpm install` there before using
+   `payload` CLI commands on the VPS.
+3. Product defects D1–D6, D8–D10 from `2026-12-05-e2e-test-report.md` remain open
    by design (they are UX/behaviour defects, not deployment blockers).
