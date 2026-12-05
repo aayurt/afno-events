@@ -138,10 +138,10 @@ ssh "$SERVER" bash -s <<'EOF'
     for foreign in "$BCRYPT_PKG"/prebuilds/darwin-* "$BCRYPT_PKG"/prebuilds/win32-*; do
       [ -e "$foreign" ] && rm -rf "$foreign"
     done
-    node -e "
+    BCRYPT_PKG="$BCRYPT_PKG" node -e "
       const b = require(process.env.BCRYPT_PKG);
       console.log('✅ bcrypt verified in standalone:', b.hashSync('probe', 4).slice(0, 7));
-    " BCRYPT_PKG="$BCRYPT_PKG"
+    "
   else
     echo "❌ bcrypt package not found in standalone — aborting (auth would 500)."
     exit 1
