@@ -123,7 +123,7 @@ export function TiltTicketCard({
           <div
             className="absolute inset-0 pointer-events-none opacity-20 group-hover:opacity-35 transition-opacity duration-500"
             style={{
-              background:
+              backgroundImage:
                 'linear-gradient(135deg, transparent 20%, rgba(255,255,255,0.4) 45%, rgba(220,21,60,0.5) 50%, rgba(255,255,255,0.4) 55%, transparent 80%)',
               backgroundSize: '250% 250%',
               transform: `translate(${rotateY * 2}px, ${rotateX * 2}px)`,

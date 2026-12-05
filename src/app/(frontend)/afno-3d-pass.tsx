@@ -351,7 +351,7 @@ export function Afno3DPass() {
               <div
                 className="absolute inset-0 pointer-events-none z-20"
                 style={{
-                  background: `
+                  backgroundImage: `
                     repeating-linear-gradient(
                       115deg,
                       transparent 0%,
