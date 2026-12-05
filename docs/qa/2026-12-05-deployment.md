@@ -146,6 +146,27 @@ Tenant approval state was preserved (7 `pending`, 27 `verified` before and
 after). Production re-checked afterwards: `/`, `/app/events`,
 `/app/events/48`, `/app/tickets`, `/admin`, `/api/events` all 200.
 
+## Second deploy: 2026-12-06 (review-loop fixes)
+
+Shipped commit `6472461` (D1, D1b, D2, D3, D9, D10 from the E2E report) with
+`build-local.sh` after backing up the running standalone to
+`/root/backups/standalone-predeploy-20261205T184353Z.tar.gz`.
+
+The deploy log confirmed the native-binary guards worked end to end: sharp
+0.32.6 and bcrypt both verified inside the Linux standalone, no `Mach-O`
+binary survived, and PM2 reloaded ids 88/89 with `/` and `/api/events` both
+200.
+
+Post-deploy checks:
+
+| Check | Result |
+| --- | --- |
+| `/`, `/app/events`, `/app/tickets`, `/organiser/login` | 200 |
+| `/api/organiser/events?status=rejected` unauthenticated | 401 (route mounted, still guarded) |
+| New edit-page code in the deployed bundle | `grep "Resubmit for review"` hits the server and client chunks |
+| Production data that motivated D9 | event 39 (`paid`, `priceRange: "Coming Soon!"`, unpublished) now renders through `displayPriceRange()` |
+| Production data that motivated D2 | event 49 is `pending_review`, the state the old "In Review" filter could never match |
+
 ## Still open (needs a product/ops decision)
 
 1. **Payments cannot go live as configured.** Production `.env` holds an
