@@ -99,6 +99,21 @@ describe('tenant role primitives', () => {
     expect(canAccessEvent(checkIn, 99, 501, CHECK_IN_ROLES)).toBe(false)
     expect(canAccessEvent(superAdmin, 99, 501, CHECK_IN_ROLES)).toBe(true)
   })
+
+  it('accepts a populated tenant relationship as well as its id', () => {
+    // Docs fetched at depth >= 1 hand access checks `{ id, name, ... }`.
+    const populatedTenant = { id: 38, name: 'Moon Events', slug: 'moon-events' }
+
+    expect(hasTenantRole(owner, populatedTenant, OWNER_ROLES)).toBe(true)
+    expect(hasTenantRole(owner, { id: 99 }, OWNER_ROLES)).toBe(false)
+    expect(getMembershipRoles(owner, populatedTenant)).toEqual(['tenant-owner'])
+    expect(canAccessEvent(owner, populatedTenant, 501, EVENT_ROLES)).toBe(true)
+    expect(canAccessEvent(viewer, populatedTenant, 501, EVENT_ROLES)).toBe(false)
+    expect(canAccessEvent(checkIn, populatedTenant, 501, CHECK_IN_ROLES)).toBe(true)
+    expect(canAccessEvent(checkIn, populatedTenant, 502, CHECK_IN_ROLES)).toBe(false)
+    expect(assignedEventsFor(checkIn, populatedTenant)).toEqual([501])
+    expect(canAccessEvent(owner, null, 501, EVENT_ROLES)).toBe(false)
+  })
 })
 
 describe('capabilities', () => {

@@ -95,13 +95,17 @@ export const resolveId = (value: unknown): string | number | null => {
   return value as string | number
 }
 
-const findMembership = (user: any, tenantId: string | number | null | undefined) => {
-  if (!user || tenantId === null || tenantId === undefined) return null
-  const wanted = String(tenantId)
+const findMembership = (user: any, tenantId: unknown) => {
+  if (!user) return null
+  // Callers often pass a populated relationship value (`{ id, name, ... }`)
+  // straight from a doc fetched at depth >= 1, so normalise before comparing.
+  const wantedId = resolveId(tenantId)
+  if (wantedId === null) return null
+  const wanted = String(wantedId)
   return (
     (user.tenants || []).find((row: any) => {
-      const id = row?.tenant && typeof row.tenant === 'object' ? row.tenant.id : row?.tenant
-      return id !== null && id !== undefined && String(id) === wanted
+      const id = resolveId(row?.tenant)
+      return id !== null && String(id) === wanted
     }) || null
   )
 }
