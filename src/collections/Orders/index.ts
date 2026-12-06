@@ -13,7 +13,7 @@ import crypto from 'crypto'
 import { getStripe } from '@/utilities/stripe'
 import { getServerSideURL } from '@/utilities/getURL'
 import { markOrderRefunded } from '@/utilities/stripeWebhooks'
-import { sendOrderEmails } from '@/utilities/sendOrderEmails'
+import { sendOrderEmails, sendOrderStatusEmails } from '@/utilities/sendOrderEmails'
 import {
   getEventTierAvailability,
   hasActiveOrder,
@@ -238,6 +238,36 @@ export const Orders: CollectionConfig = {
           // Best-effort on purpose: a Resend hiccup must not fail the purchase.
           try {
             await sendOrderEmails(req.payload, doc)
+          } catch {
+            // Mail is never allowed to break order processing.
+          }
+        }
+
+        // Refunds and cancellations, whichever route produced them: the
+        // organiser refund button, a refund in Stripe's dashboard (webhook),
+        // or an admin editing the order. Both audiences are told once.
+        const terminal = doc.status === 'refunded' || doc.status === 'cancelled'
+        if (terminal && (previousDoc as any)?.status !== doc.status) {
+          // The notice we send promises the passes are dead, so make it true:
+          // cancelling a paid order must also void its tickets, otherwise a
+          // refunded-but-cancelled QR would still open the door.
+          if (doc.status === 'cancelled') {
+            for (const t of (doc.tickets || []) as any[]) {
+              const ticketId = typeof t === 'object' ? t?.id : t
+              if (ticketId == null) continue
+              await req.payload
+                .update({
+                  collection: 'tickets',
+                  id: ticketId,
+                  data: { status: 'cancelled' },
+                  req,
+                })
+                .catch(() => {})
+            }
+          }
+
+          try {
+            await sendOrderStatusEmails(req.payload, doc, doc.status as 'refunded' | 'cancelled')
           } catch {
             // Mail is never allowed to break order processing.
           }

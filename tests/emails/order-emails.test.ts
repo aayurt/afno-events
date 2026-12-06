@@ -4,6 +4,10 @@ import {
   renderTicketPurchaseHtml,
   TicketPurchaseEmailProps,
 } from '@/emails/templates/TicketPurchase'
+import {
+  renderOrderStatusChangeHtml,
+  OrderStatusChangeEmailProps,
+} from '@/emails/templates/OrderStatusChange'
 
 describe('order email date text', () => {
   it('renders in the event timezone, with the seasonal abbreviation', () => {
@@ -75,6 +79,71 @@ describe('ticket email copies', () => {
       expect(html).toContain('Test Hall, Aldershot')
       expect(html).toContain('ORDER #1234')
       expect(html).toContain('Early Bird')
+    }
+  })
+})
+
+describe('refund and cancellation notices', () => {
+  const base: OrderStatusChangeEmailProps = {
+    orderId: 1234,
+    kind: 'refunded',
+    buyerName: 'Sita Rai',
+    organiserName: 'Himalayan Events CIC',
+    eventTitle: 'Dashain Dhamaka',
+    eventDateText: 'Saturday 14 March 2026 · 19:00–23:00 GMT',
+    eventVenue: 'Test Hall, Aldershot',
+    totalAmount: 45,
+    items: [{ ticketType: 'Early Bird', quantity: 2, price: 15 }],
+    actionUrl: 'https://afnoevents.co.uk/app/tickets',
+  }
+
+  it('tells the buyer their money is coming back, with the amount', () => {
+    const html = renderOrderStatusChangeHtml({ ...base, recipient: 'buyer' })
+    expect(html).toContain('REFUND ISSUED')
+    expect(html).toContain('Your refund is on its way')
+    expect(html).toContain('£45.00')
+    expect(html).toContain('5–10 working days')
+    expect(html).toContain('no longer valid')
+    expect(html).toContain('https://afnoevents.co.uk/app/tickets')
+  })
+
+  it('tells the organisation what was refunded and that the pass is void', () => {
+    const html = renderOrderStatusChangeHtml({
+      ...base,
+      recipient: 'organiser',
+      actionUrl: 'https://afnoevents.co.uk/organiser/events/7/attendees',
+    })
+    expect(html).toContain('Refund issued — Sita Rai')
+    expect(html).toContain('Total refunded')
+    expect(html).toContain('refused at the door')
+    expect(html).toContain('https://afnoevents.co.uk/organiser/events/7/attendees')
+    expect(html).toContain('View the guest list')
+  })
+
+  it('cancellation copy does not claim anyone is going', () => {
+    const buyer = renderOrderStatusChangeHtml({ ...base, kind: 'cancelled', recipient: 'buyer' })
+    const organiser = renderOrderStatusChangeHtml({
+      ...base,
+      kind: 'cancelled',
+      recipient: 'organiser',
+    })
+
+    expect(buyer).toContain('Your order was cancelled')
+    expect(organiser).toContain('Order cancelled — Sita Rai')
+    for (const html of [buyer, organiser]) {
+      expect(html).toContain('ORDER CANCELLED')
+      expect(html).not.toContain('REFUND ISSUED')
+      expect(html).not.toMatch(/going to/)
+    }
+  })
+
+  it('keeps both kinds honest about the order contents', () => {
+    for (const kind of ['refunded', 'cancelled'] as const) {
+      const html = renderOrderStatusChangeHtml({ ...base, kind })
+      expect(html).toContain('Dashain Dhamaka')
+      expect(html).toContain('Test Hall, Aldershot')
+      expect(html).toContain('Early Bird')
+      expect(html).toContain('ORDER #1234')
     }
   })
 })
