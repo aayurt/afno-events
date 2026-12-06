@@ -12,9 +12,11 @@ import {
   Users,
   LogOut,
   Plus,
+  GraduationCap,
 } from 'lucide-react'
 import { authClient } from '@/lib/auth/client'
 import { useTheme } from '@/providers/Theme'
+import { TutorialDialog, type TutorialRole } from '@/components/organiser/TutorialDialog'
 
 export function OrganiserHeader({
   title,
@@ -31,7 +33,9 @@ export function OrganiserHeader({
     permissions: string[]
   } | null>(null)
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
+  const [isModerator, setIsModerator] = useState(false)
   const [accountLabel, setAccountLabel] = useState('')
+  const [tutorialOpen, setTutorialOpen] = useState(false)
 
   useEffect(() => {
     setMounted(true)
@@ -39,6 +43,7 @@ export function OrganiserHeader({
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         setIsPlatformAdmin(Boolean(data?.user?.isPlatformAdmin))
+        setIsModerator(Boolean(data?.user?.isModerator) || Boolean(data?.user?.role === 'moderator'))
         setAccountLabel(String(data?.user?.name || data?.user?.email || ''))
         if (data?.tenants?.[0]) {
           const t = data.tenants[0]
@@ -143,6 +148,19 @@ export function OrganiserHeader({
             </Link>
           )}
 
+          {!isAuthView && (
+            <button
+              type="button"
+              onClick={() => setTutorialOpen(true)}
+              title="How the workspace works"
+              aria-label="Open the tutorial"
+              className="h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[4px] border border-alpine-500/35 dark:border-alpine-400/35 bg-white dark:bg-slate-800 hover:bg-alpine-500/10 text-slate-800 dark:text-slate-200 font-mono text-[11px] transition-colors whitespace-nowrap"
+            >
+              <GraduationCap className="w-3.5 h-3.5 text-alpine-500" />
+              <span className="hidden sm:inline">TUTORIAL</span>
+            </button>
+          )}
+
           {!isAuthView && can('scan') && (
             <Link
               href="/scanner"
@@ -239,6 +257,12 @@ export function OrganiserHeader({
           )}
         </div>
       </div>
+
+      <TutorialDialog
+        open={tutorialOpen}
+        onClose={() => setTutorialOpen(false)}
+        role={((isPlatformAdmin ? 'super-admin' : isModerator ? 'moderator' : 'organiser') as TutorialRole)}
+      />
     </header>
   )
 }

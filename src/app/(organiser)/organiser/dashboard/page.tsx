@@ -24,10 +24,12 @@ import {
   ShieldCheck,
   ShieldAlert,
   AlertCircle,
+  GraduationCap,
 } from 'lucide-react'
 import { authClient } from '@/lib/auth/client'
 import { useTheme } from '@/providers/Theme'
 import { OrganiserHeader } from '@/components/organiser/OrganiserHeader'
+import { TutorialDialog } from '@/components/organiser/TutorialDialog'
 
 /* ---------------------------------------------------------
  * 8848 UI Base Components
@@ -472,6 +474,7 @@ export default function OrganiserDashboardPage() {
   const { theme, setTheme } = useTheme()
 
   const [mounted, setMounted] = useState(false)
+  const [tutorialOpen, setTutorialOpen] = useState(false)
   const [me, setMe] = useState<any>(null)
   const [events, setEvents] = useState<any[]>([])
   const [metrics, setMetrics] = useState<any>(null)
@@ -772,15 +775,18 @@ export default function OrganiserDashboardPage() {
                   ? `No matching events found for "${search}". Try adjusting your filters.`
                   : 'Start by creating your first event to manage tickets and scan attendees.'}
               </p>
-              {canManageEvents && (
-                <div className="pt-2">
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-2">
+                {canManageEvents && (
                   <Button asChild variant="primary" size="sm">
                     <Link href="/organiser/events/new">
                       <Plus className="w-3.5 h-3.5 mr-1.5" /> Create Event
                     </Link>
                   </Button>
-                </div>
-              )}
+                )}
+                <Button variant="outline" size="sm" onClick={() => setTutorialOpen(true)}>
+                  <GraduationCap className="w-3.5 h-3.5 mr-1.5" /> Take the tour
+                </Button>
+              </div>
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -817,6 +823,12 @@ export default function OrganiserDashboardPage() {
       <TicketTiersModal
         event={selectedEventForTiers}
         onClose={() => setSelectedEventForTiers(null)}
+      />
+
+      <TutorialDialog
+        open={tutorialOpen}
+        onClose={() => setTutorialOpen(false)}
+        role={isSuperAdmin ? 'super-admin' : isModeratorMode ? 'moderator' : 'organiser'}
       />
     </div>
   )
