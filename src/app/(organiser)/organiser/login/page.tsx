@@ -22,6 +22,7 @@ export default function OrganiserLoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+  const [googleLoading, setGoogleLoading] = useState(false)
   const [checking, setChecking] = useState(true)
   const [notOrganiser, setNotOrganiser] = useState(false)
   const [orgName, setOrgName] = useState('')
@@ -42,9 +43,7 @@ export default function OrganiserLoginPage() {
           return
         }
         // Membership, not a global role, decides who is an organiser.
-        const meRes = await fetch('/api/organiser/me', { credentials: 'include' }).catch(
-          () => null,
-        )
+        const meRes = await fetch('/api/organiser/me', { credentials: 'include' }).catch(() => null)
         if (!active) return
         if (meRes?.ok) {
           router.replace('/organiser/dashboard')
@@ -61,6 +60,18 @@ export default function OrganiserLoginPage() {
       active = false
     }
   }, [router])
+
+  // A cancelled or failed OAuth round-trip comes back as ?error=...
+  useEffect(() => {
+    const oauthError = new URLSearchParams(window.location.search).get('error')
+    if (!oauthError) return
+    setError(
+      oauthError === 'access_denied'
+        ? 'Google sign-in was cancelled.'
+        : 'Google sign-in could not be completed. Try email and password instead.',
+    )
+    window.history.replaceState({}, '', window.location.pathname)
+  }, [])
 
   // Fan account signed in on the organiser portal: let them request an
   // upgrade in place. Reuses /api/organiser/register, which provisions a
@@ -96,6 +107,31 @@ export default function OrganiserLoginPage() {
       setRequesting(false)
     }
   }
+  // Google OAuth. Better Auth handles the redirect; we return to this page so
+  // the membership check above runs and decides between the dashboard and the
+  // "request organiser access" panel.
+  async function handleGoogle() {
+    setError(null)
+    setNotOrganiser(false)
+    setGoogleLoading(true)
+    try {
+      const result = await authClient.signIn.social({
+        provider: 'google',
+        callbackURL: `${window.location.origin}/organiser/login`,
+      })
+      if ((result as any)?.error) {
+        setError(
+          (result as any).error?.message ||
+            'Google sign-in could not be started. Use email and password instead.',
+        )
+        setGoogleLoading(false)
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Google sign-in could not be started.')
+      setGoogleLoading(false)
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     setError(null)
@@ -133,9 +169,7 @@ export default function OrganiserLoginPage() {
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               Organiser Workspace
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground pt-1">
-              Sign in
-            </h1>
+            <h1 className="text-2xl font-semibold tracking-tight text-foreground pt-1">Sign in</h1>
             <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
               Manage your event ticketing, door scanning, and attendees.
             </p>
@@ -147,127 +181,158 @@ export default function OrganiserLoginPage() {
                 <Loader2 className="animate-spin text-alpine-600" size={18} />
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label htmlFor="email" className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
-                    Email address
-                  </Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="name@organisation.co.uk"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    required
-                    disabled={loading}
-                    className="h-10 rounded-[4px] border-alpine-500/30 bg-white dark:bg-slate-800 text-sm focus-visible:ring-1 focus-visible:ring-alpine-600 focus-visible:border-alpine-600 transition-all shadow-xs"
-                  />
+              <div className="space-y-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleGoogle}
+                  disabled={loading || googleLoading}
+                  className="w-full h-10 rounded-[4px] border-alpine-500/35 bg-white dark:bg-slate-800 text-xs font-mono uppercase tracking-wider font-medium flex items-center justify-center gap-2 hover:bg-alpine-50 dark:hover:bg-slate-700 transition-all"
+                >
+                  {googleLoading ? <Loader2 className="animate-spin" size={15} /> : <GoogleIcon />}
+                  Continue with Google
+                </Button>
+
+                <div className="flex items-center gap-3">
+                  <span className="h-px flex-1 bg-alpine-500/20" />
+                  <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                    or continue with email
+                  </span>
+                  <span className="h-px flex-1 bg-alpine-500/20" />
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="password" className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
-                      Password
-                    </Label>
-                    <Link
-                      href="/organiser/forgot-password"
-                      className="text-xs font-mono text-alpine-600 hover:text-alpine-700 transition-colors"
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="email"
+                      className="text-xs font-mono uppercase tracking-wider text-muted-foreground"
                     >
-                      Forgot password?
-                    </Link>
+                      Email address
+                    </Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="name@organisation.co.uk"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      required
+                      disabled={loading}
+                      className="h-10 rounded-[4px] border-alpine-500/30 bg-white dark:bg-slate-800 text-sm focus-visible:ring-1 focus-visible:ring-alpine-600 focus-visible:border-alpine-600 transition-all shadow-xs"
+                    />
                   </div>
-                  <PasswordInput
-                    id="password"
-                    autoComplete="current-password"
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <Label
+                        htmlFor="password"
+                        className="text-xs font-mono uppercase tracking-wider text-muted-foreground"
+                      >
+                        Password
+                      </Label>
+                      <Link
+                        href="/organiser/forgot-password"
+                        className="text-xs font-mono text-alpine-600 hover:text-alpine-700 transition-colors"
+                      >
+                        Forgot password?
+                      </Link>
+                    </div>
+                    <PasswordInput
+                      id="password"
+                      autoComplete="current-password"
+                      placeholder="••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      disabled={loading}
+                      className="h-10 rounded-[4px] border-alpine-500/30 bg-white dark:bg-slate-800 text-sm focus-visible:ring-1 focus-visible:ring-alpine-600 focus-visible:border-alpine-600 transition-all shadow-xs"
+                    />
+                  </div>
+
+                  {error && (
+                    <div className="flex items-start gap-2 text-xs text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/20 rounded-[6px] p-3 font-mono">
+                      <AlertCircle size={14} className="shrink-0 mt-0.5" />
+                      <span>{error}</span>
+                    </div>
+                  )}
+
+                  {notOrganiser && (
+                    <div className="text-xs rounded-[6px] p-3.5 space-y-3 text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20">
+                      {requestSent ? (
+                        <p className="font-medium font-mono">
+                          Request received — setting up your workspace…
+                        </p>
+                      ) : (
+                        <>
+                          <p className="leading-relaxed">
+                            This account is a fan account. Enter your organisation name below to
+                            request organiser access.
+                          </p>
+                          <form onSubmit={handleRequestAccess} className="space-y-2">
+                            <Input
+                              type="text"
+                              placeholder="Organisation name"
+                              value={orgName}
+                              onChange={(e) => setOrgName(e.target.value)}
+                              disabled={requesting}
+                              required
+                              className="h-9 rounded-[4px] border-alpine-500/30 bg-white dark:bg-slate-800 text-xs"
+                            />
+                            {requestError && <p className="text-red-500 text-xs">{requestError}</p>}
+                            <Button
+                              type="submit"
+                              size="sm"
+                              className="w-full h-8 rounded-[4px] bg-alpine-600 hover:bg-alpine-700 text-white text-xs font-medium font-mono uppercase tracking-wider"
+                              disabled={requesting || !orgName.trim()}
+                            >
+                              {requesting ? (
+                                <>
+                                  <Loader2 className="animate-spin" size={12} /> Submitting…
+                                </>
+                              ) : (
+                                'Request organiser access'
+                              )}
+                            </Button>
+                          </form>
+                          <p className="text-[11px] text-muted-foreground">
+                            Prefer to speak first?{' '}
+                            <Link href="/contact" className="underline hover:text-foreground">
+                              Contact team
+                            </Link>
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  <Button
+                    type="submit"
+                    size="default"
+                    className="w-full h-10 rounded-[4px] bg-alpine-600 hover:bg-alpine-700 text-white font-medium text-xs font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-sm"
                     disabled={loading}
-                    className="h-10 rounded-[4px] border-alpine-500/30 bg-white dark:bg-slate-800 text-sm focus-visible:ring-1 focus-visible:ring-alpine-600 focus-visible:border-alpine-600 transition-all shadow-xs"
-                  />
-                </div>
-
-                {error && (
-                  <div className="flex items-start gap-2 text-xs text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/20 rounded-[6px] p-3 font-mono">
-                    <AlertCircle size={14} className="shrink-0 mt-0.5" />
-                    <span>{error}</span>
-                  </div>
-                )}
-
-                {notOrganiser && (
-                  <div className="text-xs rounded-[6px] p-3.5 space-y-3 text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20">
-                    {requestSent ? (
-                      <p className="font-medium font-mono">
-                        Request received — setting up your workspace…
-                      </p>
+                  >
+                    {loading ? (
+                      <>
+                        <Loader2 className="animate-spin" size={14} /> Signing in…
+                      </>
                     ) : (
                       <>
-                        <p className="leading-relaxed">
-                          This account is a fan account. Enter your organisation name below to request organiser access.
-                        </p>
-                        <form onSubmit={handleRequestAccess} className="space-y-2">
-                          <Input
-                            type="text"
-                            placeholder="Organisation name"
-                            value={orgName}
-                            onChange={(e) => setOrgName(e.target.value)}
-                            disabled={requesting}
-                            required
-                            className="h-9 rounded-[4px] border-alpine-500/30 bg-white dark:bg-slate-800 text-xs"
-                          />
-                          {requestError && <p className="text-red-500 text-xs">{requestError}</p>}
-                          <Button
-                            type="submit"
-                            size="sm"
-                            className="w-full h-8 rounded-[4px] bg-alpine-600 hover:bg-alpine-700 text-white text-xs font-medium font-mono uppercase tracking-wider"
-                            disabled={requesting || !orgName.trim()}
-                          >
-                            {requesting ? (
-                              <>
-                                <Loader2 className="animate-spin" size={12} /> Submitting…
-                              </>
-                            ) : (
-                              'Request organiser access'
-                            )}
-                          </Button>
-                        </form>
-                        <p className="text-[11px] text-muted-foreground">
-                          Prefer to speak first?{' '}
-                          <Link href="/contact" className="underline hover:text-foreground">
-                            Contact team
-                          </Link>
-                        </p>
+                        Sign in <ArrowRight size={14} />
                       </>
                     )}
-                  </div>
-                )}
-
-                <Button
-                  type="submit"
-                  size="default"
-                  className="w-full h-10 rounded-[4px] bg-alpine-600 hover:bg-alpine-700 text-white font-medium text-xs font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-sm"
-                  disabled={loading}
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="animate-spin" size={14} /> Signing in…
-                    </>
-                  ) : (
-                    <>
-                      Sign in <ArrowRight size={14} />
-                    </>
-                  )}
-                </Button>
-              </form>
+                  </Button>
+                </form>
+              </div>
             )}
           </div>
 
           <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 text-xs text-muted-foreground font-mono">
             <span>
               New promoter?{' '}
-              <Link href="/organiser/register" className="text-foreground underline underline-offset-4 hover:opacity-80 transition-opacity">
+              <Link
+                href="/organiser/register"
+                className="text-foreground underline underline-offset-4 hover:opacity-80 transition-opacity"
+              >
                 Register access
               </Link>
             </span>
@@ -278,5 +343,29 @@ export default function OrganiserLoginPage() {
         </div>
       </div>
     </>
+  )
+}
+
+/** Google's brand mark (four-colour G), inline so no extra request is needed. */
+function GoogleIcon({ size = 15 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3h3.86c2.26-2.09 3.56-5.17 3.56-8.87z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09A11.99 11.99 0 0 0 12 24z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.27 14.29a7.2 7.2 0 0 1 0-4.58V6.62H1.29a11.99 11.99 0 0 0 0 10.76l3.98-3.09z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.69 1.29 6.62l3.98 3.09C6.22 6.86 8.87 4.75 12 4.75z"
+      />
+    </svg>
   )
 }
