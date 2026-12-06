@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   ArrowLeft,
   ArrowRight,
@@ -219,8 +220,13 @@ export function TutorialDialog({
 }) {
   const steps = useMemo(() => STEPS_BY_ROLE[role] ?? ORGANISER_STEPS, [role])
   const [index, setIndex] = useState(0)
+  const [mounted, setMounted] = useState(false)
   const dialogRef = useRef<HTMLDivElement | null>(null)
   const previouslyFocused = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
 
   const lastStep = index >= steps.length - 1
   // `noUncheckedIndexedAccess` is on: fall back to the first step rather than
@@ -267,11 +273,11 @@ export function TutorialDialog({
     }
   }, [open])
 
-  if (!open) return null
+  if (!open || !mounted) return null
 
   const Icon = step.icon
 
-  return (
+  const overlay = (
     <div
       className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="presentation"
@@ -400,6 +406,11 @@ export function TutorialDialog({
       </div>
     </div>
   )
+
+  // Render into <body>: the header that owns the button has `backdrop-blur`,
+  // and a filtered ancestor becomes the containing block for `fixed`, which
+  // pinned this overlay to the top strip of the page instead of the viewport.
+  return createPortal(overlay, document.body)
 }
 
 export default TutorialDialog
