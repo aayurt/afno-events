@@ -22,6 +22,7 @@ import {
   Layers,
   MapPin,
   ShieldCheck,
+  ShieldAlert,
   AlertCircle,
 } from 'lucide-react'
 import { authClient } from '@/lib/auth/client'
@@ -591,6 +592,9 @@ export default function OrganiserDashboardPage() {
   const activeTenant = me?.tenants?.[0]
   const isVerified = Boolean(activeTenant?.verified || activeTenant?.status === 'verified')
   const isSuperAdmin = Boolean(me?.user?.isPlatformAdmin)
+  const isModeratorMode = Boolean(me?.user?.isModerator)
+  // Moderators see every organisation's events but can only author drafts.
+  const isAllOrganisations = isSuperAdmin || isModeratorMode
   const permissions: string[] = Array.isArray(activeTenant?.permissions)
     ? activeTenant.permissions
     : []
@@ -609,8 +613,20 @@ export default function OrganiserDashboardPage() {
 
       {/* Main Content Area */}
       <main className="flex-1 container mx-auto px-4 md:px-6 py-6 space-y-6">
+        {/* Moderator banner: drafts only, every organisation */}
+        {isModeratorMode && (
+          <div className="p-3.5 rounded-ridge border border-alpine-500/30 bg-alpine-500/5 text-xs text-foreground flex items-start gap-2">
+            <ShieldAlert className="w-4 h-4 text-alpine-500 shrink-0 mt-0.5" />
+            <span>
+              <strong>Moderator mode.</strong> You can review events for any organisation and
+              create or edit drafts. Nothing you save goes live — submissions wait in{' '}
+              <strong>Pending Review</strong> until a super-admin publishes them.
+            </span>
+          </div>
+        )}
+
         {/* Verification Alert Banner (if pending) */}
-        {activeTenant && !isVerified && (
+        {activeTenant && !isVerified && !isModeratorMode && (
           <div className="p-3.5 rounded-ridge border border-amber-500/30 bg-amber-500/5 text-xs text-foreground flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />

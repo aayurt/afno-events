@@ -84,6 +84,17 @@ export const permissionsFor = (roles: TenantRole[]): TenantPermission[] => {
   return permissions
 }
 
+/**
+ * Capabilities a platform `moderator` gets in the organiser portal.
+ *
+ * Moderators work the portal like an organiser, but only on drafts: the Events
+ * `beforeChange` hook and the organiser API force every write they make to
+ * `draft`/`pending_review` with `enabled: false`. They never get money, the
+ * organisation profile, team management or check-in — a super-admin reviews and
+ * publishes their submissions.
+ */
+export const MODERATOR_PERMISSIONS: TenantPermission[] = ['manage-events']
+
 export const isPlatformAdmin = (user: any): boolean => user?.role === 'super-admin'
 
 /**
@@ -153,9 +164,13 @@ export const tenantIdsFor = (
   return getUserTenantIDs(user, roles)
 }
 
-/** Has any tenant membership at all (or is a platform admin). */
+/**
+ * May use the organiser portal: any tenant membership, or a platform role.
+ * Moderators belong here because they author drafts for any organisation —
+ * their write ceiling is enforced separately (see `MODERATOR_PERMISSIONS`).
+ */
 export const isOrganiser = (user: any): boolean =>
-  Boolean(isPlatformAdmin(user) || tenantIdsFor(user).length > 0)
+  Boolean(isPlatformStaff(user) || tenantIdsFor(user).length > 0)
 
 /**
  * Door-staff event scoping: the `assignedEvents` list on their membership row.
@@ -182,7 +197,7 @@ export const canAccessEvent = (
   roles: TenantRole[] = EVENT_ROLES,
 ): boolean => {
   if (!user) return false
-  if (isPlatformAdmin(user)) return true
+  if (isPlatformStaff(user)) return true
   if (!hasTenantRole(user, eventTenantId as any, roles)) return false
   if (eventId === undefined || eventId === null) return true
   const heldRoles = getMembershipRoles(user, eventTenantId as any)

@@ -70,15 +70,18 @@ describe('tenant role primitives', () => {
       expect(tenantIdsFor(user)).toEqual([38])
     }
     expect(isOrganiser(superAdmin)).toBe(true)
-    expect(isOrganiser(moderator)).toBe(false)
+    // Moderators use the organiser portal too (drafts only, every organisation),
+    // but they hold no membership anywhere.
+    expect(isOrganiser(moderator)).toBe(true)
+    expect(tenantIdsFor(moderator)).toEqual([])
   })
 
-  it('moderator is a platform role, not an organiser or super-admin', () => {
+  it('moderator is a platform role, not a super-admin and not a member', () => {
     expect(isModerator(moderator)).toBe(true)
     expect(isModerator(superAdmin)).toBe(false)
     expect(isModerator(fan)).toBe(false)
     expect(isPlatformAdmin(moderator)).toBe(false)
-    expect(isOrganiser(moderator)).toBe(false)
+    expect(getMembershipRoles(moderator, 38)).toEqual([])
     expect(tenantIdsFor(moderator)).toEqual([])
   })
 

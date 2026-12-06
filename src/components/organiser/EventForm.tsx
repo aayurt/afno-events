@@ -75,9 +75,17 @@ type Props = {
   onSubmit: (data: any) => Promise<void>
   submitLabel: string
   isTenantVerified?: boolean
+  /** Replaces the "account pending verification" notice, e.g. for moderators. */
+  statusNotice?: string
 }
 
-export function EventForm({ initial, onSubmit, submitLabel, isTenantVerified = true }: Props) {
+export function EventForm({
+  initial,
+  onSubmit,
+  submitLabel,
+  isTenantVerified = true,
+  statusNotice,
+}: Props) {
   const router = useRouter()
   const [title, setTitle] = useState(initial?.title || '')
   const [description, setDescription] = useState(initial?.description || '')
@@ -194,7 +202,7 @@ export function EventForm({ initial, onSubmit, submitLabel, isTenantVerified = t
   const initialTenantId =
     initialTenant && typeof initialTenant === 'object' ? initialTenant.id : initialTenant
   const [myTenants, setMyTenants] = useState<{ id: number; name: string }[]>([])
-  const [isSuperAdmin, setIsSuperAdmin] = useState(false)
+  const [isStaffPicker, setIsStaffPicker] = useState(false)
   const [selectedTenantId, setSelectedTenantId] = useState<number | null>(initialTenantId)
 
   useEffect(() => {
@@ -203,7 +211,11 @@ export function EventForm({ initial, onSubmit, submitLabel, isTenantVerified = t
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active || !data) return
-        setIsSuperAdmin(data.user?.role === 'super-admin')
+        // Super-admins and moderators act across organisations, so they pick the
+        // target tenant explicitly; a member files under their own by default.
+        setIsStaffPicker(
+          data.user?.role === 'super-admin' || data.user?.role === 'moderator',
+        )
         const list = Array.isArray(data.tenants) ? data.tenants : []
         setMyTenants(list)
         if (!initial?.id && selectedTenantId == null && list.length > 0) {
@@ -216,7 +228,7 @@ export function EventForm({ initial, onSubmit, submitLabel, isTenantVerified = t
     }
   }, [initial?.id, selectedTenantId])
 
-  const showTenantPicker = isSuperAdmin && !initial?.id && myTenants.length > 0
+  const showTenantPicker = isStaffPicker && !initial?.id && myTenants.length > 0
   const uploadTenantId = !initial?.id ? selectedTenantId : initialTenantId
 
   const ACCEPTED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
@@ -538,7 +550,7 @@ export function EventForm({ initial, onSubmit, submitLabel, isTenantVerified = t
                   ))}
                 </select>
                 <p className="text-[11px] font-mono text-muted-foreground">
-                  Filing under this tenant as super-admin.
+                  Filing under this organisation as platform staff.
                 </p>
               </CardContent>
             </Card>
@@ -1051,7 +1063,12 @@ export function EventForm({ initial, onSubmit, submitLabel, isTenantVerified = t
 
               {!isTenantVerified && (
                 <div className="p-3 rounded-[4px] border border-amber-500/40 bg-amber-500/10 text-xs font-mono text-amber-700 dark:text-amber-400">
-                  Organiser account is pending verification. Publishing will queue this event in <strong>Pending Review</strong>.
+                  {statusNotice || (
+                    <>
+                      Organiser account is pending verification. Publishing will queue this event
+                      in <strong>Pending Review</strong>.
+                    </>
+                  )}
                 </div>
               )}
 

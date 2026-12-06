@@ -4,6 +4,7 @@ import configPromise from '@payload-config'
 import {
   canAccessEvent,
   EVENT_ROLES,
+  isModerator,
   isPlatformAdmin,
   tenantIdsFor,
 } from '@/access/tenancy'
@@ -50,6 +51,13 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   }
 
   const { payload, user, event, eventId } = resolved
+  if (isModerator(user) && (event as any).approvalStatus === 'approved') {
+    return NextResponse.json(
+      { error: 'Published events can only be edited by a platform admin.' },
+      { status: 403 },
+    )
+  }
+
   const body = await req.json().catch(() => null)
   if (!body) return NextResponse.json({ error: 'Body required' }, { status: 400 })
 
@@ -116,6 +124,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     }).catch(() => null)
     isTenantVerified = Boolean((tenantDoc as any)?.verified || (tenantDoc as any)?.status === 'verified')
   }
+
+  // Moderators never publish, even inside a verified organisation: the write is
+  // filed as pending review for a super-admin. This must come *after* the
+  // verification lookup above, which would otherwise re-enable publishing.
+  if (isModerator(user)) isTenantVerified = false
 
   let justSubmittedForReview = false
   if (body.enabled !== undefined || body.publish !== undefined) {
@@ -216,6 +229,13 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
   const resolved = await resolveAuthAndEvent(req, id)
   if ('error' in resolved) {
     return NextResponse.json({ error: resolved.error }, { status: resolved.status })
+  }
+
+  if (isModerator(resolved.user) && (resolved.event as any).approvalStatus === 'approved') {
+    return NextResponse.json(
+      { error: 'Published events can only be taken down by a platform admin.' },
+      { status: 403 },
+    )
   }
 
   await resolved.payload.update({

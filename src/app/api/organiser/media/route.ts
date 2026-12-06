@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
-import { EVENT_ROLES, isPlatformAdmin, tenantIdsFor } from '@/access/tenancy'
+import { EVENT_ROLES, isPlatformAdmin, isPlatformStaff, tenantIdsFor } from '@/access/tenancy'
 
 export async function POST(req: NextRequest) {
   const payload = await getPayload({ config: configPromise })
@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
   }
   if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   const memberTenantIds = tenantIdsFor(user, EVENT_ROLES)
-  if (!isPlatformAdmin(user) && memberTenantIds.length === 0) {
+  if (!isPlatformStaff(user) && memberTenantIds.length === 0) {
     return NextResponse.json(
       { error: 'Your organisation role does not allow uploading media' },
       { status: 403 },
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
     if (!Number.isInteger(tid)) {
       return NextResponse.json({ error: 'Invalid organisation selected' }, { status: 400 })
     }
-    if (!isPlatformAdmin(user) && !tenantIds.some((id) => Number(id) === tid)) {
+    if (!isPlatformStaff(user) && !tenantIds.some((id) => Number(id) === tid)) {
       return NextResponse.json({ error: 'Unauthorized tenant selection' }, { status: 403 })
     }
     tenantId = tid

@@ -4,8 +4,11 @@ import configPromise from '@payload-config'
 import {
   assignedEventsFor,
   getMembershipRoles,
+  isModerator,
   isOrganiser,
   isPlatformAdmin,
+  isPlatformStaff,
+  MODERATOR_PERMISSIONS,
   permissionsFor,
   READ_ROLES,
   tenantIdsFor,
@@ -52,9 +55,11 @@ export async function GET(req: NextRequest) {
     organisationImage: unknown
   }[] = []
 
-  // Super-admins act across every organisation: no memberships means the
-  // full tenant list (powers the organisation picker in the portal).
-  const listAll = isPlatformAdmin(user) && tenantIds.length === 0
+  // Platform staff act across every organisation: no memberships means the
+  // full tenant list (powers the organisation picker in the portal). Moderators
+  // need it too — they author drafts for any organisation, but with a narrower
+  // capability set than a super-admin (see MODERATOR_PERMISSIONS).
+  const listAll = isPlatformStaff(user) && tenantIds.length === 0
   if (listAll || tenantIds.length > 0) {
     const result = await payload.find({
       collection: 'tenants',
@@ -78,7 +83,9 @@ export async function GET(req: NextRequest) {
       roles: getMembershipRoles(user, t.id),
       permissions: isPlatformAdmin(user)
         ? permissionsFor(READ_ROLES)
-        : permissionsFor(getMembershipRoles(user, t.id)),
+        : isModerator(user)
+          ? MODERATOR_PERMISSIONS
+          : permissionsFor(getMembershipRoles(user, t.id)),
       assignedEvents: assignedEventsFor(user, t.id),
       // The portal needs to tell "member of this organisation" apart from the
       // super-admin's "sees every organisation" view.
@@ -93,6 +100,7 @@ export async function GET(req: NextRequest) {
       name: user.name,
       role,
       isPlatformAdmin: isPlatformAdmin(user),
+      isModerator: isModerator(user),
     },
     tenants,
   })

@@ -18,6 +18,7 @@ export default function EditEventPage() {
   const [error, setError] = useState<string | null>(null)
   const [eventData, setEventData] = useState<EventFormData | null>(null)
   const [isTenantVerified, setIsTenantVerified] = useState(true)
+  const [isModeratorMode, setIsModeratorMode] = useState(false)
   const [approvalStatus, setApprovalStatus] = useState<string>('draft')
   const [resubmitting, setResubmitting] = useState(false)
   const [resubmitError, setResubmitError] = useState<string | null>(null)
@@ -26,9 +27,14 @@ export default function EditEventPage() {
     fetch('/api/organiser/me', { credentials: 'include' })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
+        // Moderators author drafts only, whatever the organisation's status is.
+        const moderatorMode = data?.user?.role === 'moderator'
+        setIsModeratorMode(moderatorMode)
         if (data?.tenants && Array.isArray(data.tenants)) {
           const verified = data.tenants.some((t: any) => t.verified || t.status === 'verified')
-          setIsTenantVerified(Boolean(verified))
+          setIsTenantVerified(moderatorMode ? false : Boolean(verified))
+        } else {
+          setIsTenantVerified(!moderatorMode)
         }
       })
       .catch(() => {})
@@ -251,12 +257,37 @@ export default function EditEventPage() {
           </div>
         )}
 
-        <EventForm
-          initial={eventData}
-          onSubmit={handleUpdate}
-          submitLabel="Save Changes"
-          isTenantVerified={isTenantVerified}
-        />
+        {isModeratorMode && approvalStatus === 'approved' ? (
+          <div className="rounded-[6px] border border-alpine-500/35 bg-white dark:bg-slate-900 p-5 space-y-2">
+            <p className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              Published event — read only
+            </p>
+            <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300">
+              This event is live. Only a platform admin can edit or take down a published event;
+              moderators work on drafts and pending submissions.
+            </p>
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="rounded-[4px] font-mono text-xs h-8 border-alpine-500/35"
+            >
+              <Link href="/organiser/dashboard">Back to dashboard</Link>
+            </Button>
+          </div>
+        ) : (
+          <EventForm
+            initial={eventData}
+            onSubmit={handleUpdate}
+            submitLabel="Save Changes"
+            isTenantVerified={isTenantVerified}
+            statusNotice={
+              isModeratorMode
+                ? 'Moderator mode: saving keeps this event in draft, or queues it for super-admin review. Moderators cannot publish.'
+                : undefined
+            }
+          />
+        )}
       </div>
     </>
   )

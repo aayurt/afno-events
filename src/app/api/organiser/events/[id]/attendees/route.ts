@@ -5,6 +5,7 @@ import {
   canAccessEvent,
   CHECK_IN_ROLES,
   hasTenantRole,
+  isModerator,
   isPlatformAdmin,
   MONEY_ROLES,
   tenantIdsFor,
@@ -108,6 +109,12 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
 
   if (!canAccessEvent(user, (event as any).tenant, eventId, CHECK_IN_ROLES)) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  }
+  if (isModerator(user)) {
+    return NextResponse.json(
+      { error: 'Moderators can review the guest list but not check guests in.' },
+      { status: 403 },
+    )
   }
 
   const body = await req.json().catch(() => ({}))

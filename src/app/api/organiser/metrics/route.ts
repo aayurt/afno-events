@@ -4,6 +4,7 @@ import configPromise from '@payload-config'
 import {
   isOrganiser,
   isPlatformAdmin,
+  isPlatformStaff,
   MONEY_ROLES,
   READ_ROLES,
   tenantIdsFor,
@@ -30,7 +31,7 @@ export async function GET(req: NextRequest) {
   // Every member sees the event and ticket counters; revenue and payout figures
   // are admin/owner only.
   const tenantIds = tenantIdsFor(user, READ_ROLES)
-  if (tenantIds.length === 0 && !isPlatformAdmin(user)) {
+  if (tenantIds.length === 0 && !isPlatformStaff(user)) {
     return NextResponse.json(
       { error: 'Your organisation role does not allow viewing metrics' },
       { status: 403 },
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
     isPlatformAdmin(user) || tenantIdsFor(user, MONEY_ROLES).length > 0
 
   const where: Record<string, unknown> = {}
-  if (!isPlatformAdmin(user) || tenantIds.length > 0) {
+  if (!isPlatformStaff(user) || tenantIds.length > 0) {
     where.tenant = { in: tenantIds }
   }
 

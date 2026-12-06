@@ -4,8 +4,10 @@ import configPromise from '@payload-config'
 import {
   canAccessEvent,
   EVENT_ROLES,
+  isModerator,
   isOrganiser,
   isPlatformAdmin,
+  isPlatformStaff,
   READ_ROLES,
   tenantIdsFor,
 } from '@/access/tenancy'
@@ -30,7 +32,7 @@ export async function POST(req: NextRequest) {
   }
 
   const tenantIds = tenantIdsFor(user, EVENT_ROLES)
-  if (!isPlatformAdmin(user) && tenantIds.length === 0) {
+  if (!isPlatformStaff(user) && tenantIds.length === 0) {
     return NextResponse.json(
       { error: 'Your organisation role does not allow managing events' },
       { status: 403 },
@@ -45,11 +47,14 @@ export async function POST(req: NextRequest) {
   let assignedTenant: any = tenantIds[0]
   if (body.tenantId) {
     const tid = Number(body.tenantId)
-    if (isPlatformAdmin(user) || tenantIds.some((id) => Number(id) === tid)) {
+    if (isPlatformStaff(user) || tenantIds.some((id) => Number(id) === tid)) {
       assignedTenant = tid
     } else {
       return NextResponse.json({ error: 'Unauthorized tenant selection' }, { status: 403 })
     }
+  }
+  if (assignedTenant === undefined || assignedTenant === null) {
+    return NextResponse.json({ error: 'Select an organisation for this event' }, { status: 400 })
   }
 
   const isPaid = body.pricing?.type === 'paid'
@@ -84,6 +89,10 @@ export async function POST(req: NextRequest) {
     }).catch(() => null)
     isTenantVerified = Boolean((tenantDoc as any)?.verified || (tenantDoc as any)?.status === 'verified')
   }
+
+  // A moderator must never publish: their submissions queue for a super-admin
+  // even inside a verified organisation.
+  if (isModerator(user)) isTenantVerified = false
 
   const requestedPublish = body.enabled !== undefined ? !!body.enabled : (body.publish !== undefined ? !!body.publish : true)
   const finalEnabled = isTenantVerified ? requestedPublish : false
@@ -209,14 +218,14 @@ export async function GET(req: NextRequest) {
   const sort = searchParams.get('sort') || '-createdAt'
 
   const where: Record<string, unknown> = {}
-  if (!isPlatformAdmin(user) || tenantIds.length > 0) {
+  if (!isPlatformStaff(user) || tenantIds.length > 0) {
     where.tenant = { in: tenantIds }
   }
 
   // Optional narrow to one organisation (the team page's event picker).
   const requestedTenant = Number(searchParams.get('tenantId'))
   if (Number.isInteger(requestedTenant) && requestedTenant > 0) {
-    if (!isPlatformAdmin(user) && !tenantIds.some((id) => Number(id) === requestedTenant)) {
+    if (!isPlatformStaff(user) && !tenantIds.some((id) => Number(id) === requestedTenant)) {
       return NextResponse.json({ error: 'Unauthorized tenant selection' }, { status: 403 })
     }
     where.tenant = { equals: requestedTenant }

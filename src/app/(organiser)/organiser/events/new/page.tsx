@@ -10,6 +10,7 @@ import { OrganiserHeader } from '@/components/organiser/OrganiserHeader'
 export default function NewEventPage() {
   const router = useRouter()
   const [isTenantVerified, setIsTenantVerified] = useState(true)
+  const [isModeratorMode, setIsModeratorMode] = useState(false)
   const [checking, setChecking] = useState(true)
 
   useEffect(() => {
@@ -23,9 +24,14 @@ export default function NewEventPage() {
       })
       .then((data) => {
         if (!data) return
+        // Moderators author drafts only, whatever the organisation's status is.
+        const moderatorMode = data?.user?.role === 'moderator'
+        setIsModeratorMode(moderatorMode)
         if (data?.tenants && Array.isArray(data.tenants)) {
           const verified = data.tenants.some((t: any) => t.verified || t.status === 'verified')
-          setIsTenantVerified(Boolean(verified))
+          setIsTenantVerified(moderatorMode ? false : Boolean(verified))
+        } else {
+          setIsTenantVerified(!moderatorMode)
         }
         setChecking(false)
       })
@@ -84,7 +90,16 @@ export default function NewEventPage() {
           </div>
         </div>
 
-        <EventForm onSubmit={handleCreate} submitLabel="Create Event" isTenantVerified={isTenantVerified} />
+        <EventForm
+          onSubmit={handleCreate}
+          submitLabel="Create Event"
+          isTenantVerified={isTenantVerified}
+          statusNotice={
+            isModeratorMode
+              ? 'Moderator mode: this event is saved as a draft and submitted for super-admin review — moderators cannot publish.'
+              : undefined
+          }
+        />
       </div>
     </>
   )
