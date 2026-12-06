@@ -28,6 +28,7 @@ const isCheckIn = (roles: string[]) => roles.includes('tenant-check-in')
  */
 export default function OrganiserTeamPage() {
   const [tenants, setTenants] = useState<Tenant[]>([])
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
   const [tenantId, setTenantId] = useState<number | null>(null)
   const [members, setMembers] = useState<Member[]>([])
   const [events, setEvents] = useState<EventOption[]>([])
@@ -39,7 +40,9 @@ export default function OrganiserTeamPage() {
   const [assignedEventIds, setAssignedEventIds] = useState<number[]>([])
 
   const selectedTenant = tenants.find((tenant) => tenant.id === tenantId) || null
-  const canManage = Boolean(selectedTenant?.roles?.includes('tenant-owner'))
+  // A platform admin may manage any organisation's team (the API already lets
+  // them); an organiser needs the owner role on the selected organisation.
+  const canManage = isPlatformAdmin || Boolean(selectedTenant?.roles?.includes('tenant-owner'))
 
   useEffect(() => {
     let active = true
@@ -52,7 +55,14 @@ export default function OrganiserTeamPage() {
         if (!active) return
         const list: Tenant[] = data?.tenants || []
         setTenants(list)
-        const owned = list.find((t) => t.roles?.includes('tenant-owner')) || list[0]
+        setIsPlatformAdmin(Boolean(data?.user?.isPlatformAdmin))
+        // Deep link from the people console: /organiser/team?tenantId=<id>
+        const requested = Number(new URLSearchParams(window.location.search).get('tenantId') || '')
+        const requestedTenant = Number.isInteger(requested)
+          ? list.find((t) => t.id === requested)
+          : undefined
+        const owned =
+          requestedTenant || list.find((t) => t.roles?.includes('tenant-owner')) || list[0]
         setTenantId(owned?.id ?? null)
       })
       .catch((err) => active && setError(err.message))
@@ -227,8 +237,8 @@ export default function OrganiserTeamPage() {
             <Users size={20} /> Team
           </h1>
           <p className="text-sm text-muted-foreground">
-            Add door staff, managers and admins. Check-in staff only see the scanner and guest
-            list for the events you assign them — with none assigned they see every event.
+            Add door staff, managers and admins. Check-in staff only see the scanner and guest list
+            for the events you assign them — with none assigned they see every event.
           </p>
         </div>
 

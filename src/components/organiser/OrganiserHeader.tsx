@@ -9,6 +9,7 @@ import {
   Sun,
   ScanLine,
   User,
+  Users,
   LogOut,
   Plus,
 } from 'lucide-react'
@@ -66,6 +67,7 @@ export function OrganiserHeader({
   }
 
   const isDashboard = pathname === '/organiser/dashboard'
+  const isUsers = pathname === '/organiser/users'
   const isScanner = pathname?.includes('/scanner')
   const isProfile = pathname?.includes('/profile')
   const isAccount = pathname?.includes('/account')
@@ -168,6 +170,21 @@ export function OrganiserHeader({
             >
               <User className="w-3.5 h-3.5" />
               <span>PROFILE</span>
+            </Link>
+          )}
+
+          {!isAuthView && isPlatformAdmin && (
+            <Link
+              href="/organiser/users"
+              title="People — manage platform roles"
+              className={`h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[4px] border font-mono text-[11px] transition-colors whitespace-nowrap hidden md:inline-flex ${
+                isUsers
+                  ? 'border-alpine-500 bg-alpine-500/15 text-alpine-600 dark:text-alpine-400'
+                  : 'border-alpine-500/35 dark:border-alpine-400/35 bg-white dark:bg-slate-800 hover:bg-alpine-500/10 text-slate-800 dark:text-slate-200'
+              }`}
+            >
+              <Users className="w-3.5 h-3.5 text-alpine-500" />
+              <span>USERS</span>
             </Link>
           )}
 

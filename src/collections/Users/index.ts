@@ -416,7 +416,13 @@ export const Users: CollectionConfig = {
         // from tenant memberships, which are edited on the tenants field.
         // Preserve a moderator's role on self-updates (otherwise saving a
         // profile would silently demote them), but never let them escalate.
-        if (!isPlatformAdmin(req.user)) {
+        // Trusted server routes opt in with `context.allowPlatformRoleUpdate`
+        // (only the super-admin people console does), because Local API calls
+        // carry no request user of their own.
+        if (
+          !isPlatformAdmin(req.user) &&
+          !(req.context as any)?.allowPlatformRoleUpdate
+        ) {
           data.role = isModerator(req.user) ? 'moderator' : 'user'
         }
         // Memberships are organiser data, not profile data. Without this guard a
