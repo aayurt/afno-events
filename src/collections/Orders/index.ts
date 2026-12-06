@@ -13,6 +13,7 @@ import crypto from 'crypto'
 import { getStripe } from '@/utilities/stripe'
 import { getServerSideURL } from '@/utilities/getURL'
 import { markOrderRefunded } from '@/utilities/stripeWebhooks'
+import { sendOrderEmails } from '@/utilities/sendOrderEmails'
 import {
   getEventTierAvailability,
   hasActiveOrder,
@@ -231,6 +232,14 @@ export const Orders: CollectionConfig = {
             })
           } catch {
             // Alerts must never break order processing.
+          }
+
+          // Buyer gets their passes, the organisation gets a sales notice.
+          // Best-effort on purpose: a Resend hiccup must not fail the purchase.
+          try {
+            await sendOrderEmails(req.payload, doc)
+          } catch {
+            // Mail is never allowed to break order processing.
           }
         }
       },

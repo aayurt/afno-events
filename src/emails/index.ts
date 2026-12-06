@@ -1,8 +1,10 @@
 import { Resend } from 'resend'
 import { renderVerifyEmailHtml, VerifyEmailProps } from './templates/VerifyEmail'
 import { renderPasswordResetHtml, PasswordResetProps } from './templates/PasswordReset'
-import { renderTicketPurchaseHtml, TicketPurchaseEmailProps } from './templates/TicketPurchase'
-import { renderNewEventNotificationHtml, NewEventNotificationProps } from './templates/NewEventNotification'
+import {
+  renderNewEventNotificationHtml,
+  NewEventNotificationProps,
+} from './templates/NewEventNotification'
 import { generateUnsubscribeToken } from '@/app/api/newsletter/unsubscribe/route'
 
 let resendInstance: Resend | null = null
@@ -57,25 +59,21 @@ export async function sendPasswordResetEmail(to: string, props: PasswordResetPro
 
 /**
  * 3. Send Order Confirmation & Ticket QR Passes
+ *
+ * Implementation lives in ./ticketPurchase so the Orders collection can import
+ * it without loading this barrel (which pulls in the Payload config).
  */
-export async function sendTicketPurchaseEmail(to: string, props: TicketPurchaseEmailProps) {
-  const resend = getResend()
-  const html = renderTicketPurchaseHtml(props)
-
-  return await resend.emails.send({
-    from: EMAIL_SENDERS.tickets,
-    to: [to],
-    subject: `Your Tickets: ${props.eventTitle} (Order #${props.orderId})`,
-    html,
-  })
-}
+export { sendTicketPurchaseEmail } from './ticketPurchase'
 
 /**
  * 4. Send New Event Announcement with RFC 8058 1-Click Unsubscribe Headers
  */
-export async function sendNewEventNotification(to: string, props: Omit<NewEventNotificationProps, 'unsubscribeUrl'>) {
+export async function sendNewEventNotification(
+  to: string,
+  props: Omit<NewEventNotificationProps, 'unsubscribeUrl'>,
+) {
   const resend = getResend()
-  
+
   // Generate secure unsubscribe URL per recipient
   const token = generateUnsubscribeToken(to)
   const unsubscribeUrl = `https://afnoevents.co.uk/api/newsletter/unsubscribe?email=${encodeURIComponent(to)}&token=${token}`
