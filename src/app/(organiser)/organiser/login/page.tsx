@@ -25,10 +25,43 @@ export default function OrganiserLoginPage() {
   const [googleLoading, setGoogleLoading] = useState(false)
   const [checking, setChecking] = useState(true)
   const [notOrganiser, setNotOrganiser] = useState(false)
+  const [staffRole, setStaffRole] = useState<string | null>(null)
   const [orgName, setOrgName] = useState('')
   const [requesting, setRequesting] = useState(false)
   const [requestError, setRequestError] = useState<string | null>(null)
   const [requestSent, setRequestSent] = useState(false)
+
+  // Platform staff (moderator / super-admin) belong in the admin console, not
+  // the organiser workspace: `/api/organiser/me` answers 403 for them because
+  // `isOrganiser` needs membership or super-admin. Telling a moderator their
+  // account is a "fan account" was simply wrong.
+  const isStaffRole = (role?: string | null): boolean =>
+    role === 'moderator' || role === 'super-admin'
+
+  const STAFF_LABELS: Record<string, string> = {
+    moderator: 'Moderator',
+    'super-admin': 'Super Admin',
+  }
+
+  // 403 from /api/organiser/me: staff get pointed at the console, everyone
+  // else sees the fan-account upgrade path.
+  function handleNoWorkspace(role?: string | null) {
+    if (isStaffRole(role)) {
+      setStaffRole(role as string)
+      setNotOrganiser(false)
+      return
+    }
+    setStaffRole(null)
+    setNotOrganiser(true)
+  }
+
+  async function handleSignOut() {
+    await authClient.signOut().catch(() => null)
+    setStaffRole(null)
+    setNotOrganiser(false)
+    setEmail('')
+    setPassword('')
+  }
 
   // Already signed in? Route them straight in (or show the not-organiser note).
   useEffect(() => {
@@ -48,7 +81,7 @@ export default function OrganiserLoginPage() {
         if (meRes?.ok) {
           router.replace('/organiser/dashboard')
         } else {
-          setNotOrganiser(true)
+          handleNoWorkspace((user as { role?: string }).role)
           setChecking(false)
         }
       })
@@ -136,6 +169,7 @@ export default function OrganiserLoginPage() {
     e.preventDefault()
     setError(null)
     setNotOrganiser(false)
+    setStaffRole(null)
     setLoading(true)
     try {
       const result = await authClient.signIn.email({ email, password })
@@ -151,7 +185,8 @@ export default function OrganiserLoginPage() {
         return
       }
 
-      setNotOrganiser(true)
+      const session = await authClient.getSession().catch(() => null)
+      handleNoWorkspace((session?.data?.user as { role?: string } | undefined)?.role)
     } catch (err: any) {
       setError(err?.message || 'An unexpected error occurred')
     } finally {
@@ -253,6 +288,49 @@ export default function OrganiserLoginPage() {
                     <div className="flex items-start gap-2 text-xs text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/20 rounded-[6px] p-3 font-mono">
                       <AlertCircle size={14} className="shrink-0 mt-0.5" />
                       <span>{error}</span>
+                    </div>
+                  )}
+
+                  {staffRole && (
+                    <div className="text-xs rounded-[6px] p-3.5 space-y-3 text-alpine-700 dark:text-alpine-300 bg-alpine-500/10 border border-alpine-500/25">
+                      <p className="font-mono font-bold uppercase tracking-wider text-[10px]">
+                        {STAFF_LABELS[staffRole] || staffRole} account
+                      </p>
+                      <p className="leading-relaxed">
+                        You&apos;re signed in as a {STAFF_LABELS[staffRole] || staffRole}. The
+                        organiser workspace is for organisation members — platform moderation
+                        happens in the admin console, where you can review any organisation&apos;s
+                        events.
+                      </p>
+                      <div className="flex flex-col sm:flex-row gap-2 pt-0.5">
+                        <Button
+                          asChild
+                          size="sm"
+                          className="h-8 rounded-[4px] bg-alpine-600 hover:bg-alpine-700 text-white text-[11px] font-mono uppercase tracking-wider"
+                        >
+                          <Link href="/admin">
+                            Open admin console <ArrowRight size={12} className="ml-1" />
+                          </Link>
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={handleSignOut}
+                          className="h-8 rounded-[4px] border-alpine-500/35 text-[11px] font-mono uppercase tracking-wider hover:bg-alpine-50 dark:hover:bg-slate-800"
+                        >
+                          Sign out
+                        </Button>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Need your own organisation instead?{' '}
+                        <Link
+                          href="/organiser/register"
+                          className="underline hover:text-foreground"
+                        >
+                          Register organiser access
+                        </Link>
+                      </p>
                     </div>
                   )}
 
