@@ -107,8 +107,7 @@ export const MODERATOR_ROLE = 'moderator'
 export const isModerator = (user: any): boolean => user?.role === MODERATOR_ROLE
 
 /** Either global platform role: full workspace visibility. */
-export const isPlatformStaff = (user: any): boolean =>
-  isPlatformAdmin(user) || isModerator(user)
+export const isPlatformStaff = (user: any): boolean => isPlatformAdmin(user) || isModerator(user)
 
 /** Event states a moderator is allowed to edit or delete (never published). */
 export const DRAFT_EVENT_STATUSES = ['draft', 'pending_review', 'rejected'] as const
@@ -155,10 +154,7 @@ export const hasTenantRole = (
 }
 
 /** Tenant IDs where the user holds any of `roles` (all memberships when omitted). */
-export const tenantIdsFor = (
-  user: any,
-  roles?: TenantRole[],
-): Array<string | number> => {
+export const tenantIdsFor = (user: any, roles?: TenantRole[]): Array<string | number> => {
   if (!user) return []
   if (!roles) return getUserTenantIDs(user)
   return getUserTenantIDs(user, roles)
@@ -212,54 +208,62 @@ export const canAccessEvent = (
  * ------------------------------------------------------------------------ */
 
 /** Boolean access: platform admin or a member with one of `roles`. */
-export const tenantMemberAccess = (roles: TenantRole[] = EVENT_ROLES): Access => ({ req }) => {
-  if (!req.user) return false
-  if (isPlatformAdmin(req.user)) return true
-  return tenantIdsFor(req.user as any, roles).length > 0
-}
+export const tenantMemberAccess =
+  (roles: TenantRole[] = EVENT_ROLES): Access =>
+  ({ req }) => {
+    if (!req.user) return false
+    if (isPlatformAdmin(req.user)) return true
+    return tenantIdsFor(req.user as any, roles).length > 0
+  }
 
 /**
  * Create access that also checks the tenant being written, so a manager of
  * organisation A cannot create a document inside organisation B through the
  * REST collection endpoint.
  */
-export const tenantCreateAccess = (roles: TenantRole[] = EVENT_ROLES): Access => ({ req, data }) => {
-  if (!req.user) return false
-  if (isPlatformAdmin(req.user)) return true
-  if (tenantIdsFor(req.user as any, roles).length === 0) return false
-  const target = resolveId((data as any)?.tenant)
-  if (target === null) return true
-  return hasTenantRole(req.user as any, target, roles)
-}
+export const tenantCreateAccess =
+  (roles: TenantRole[] = EVENT_ROLES): Access =>
+  ({ req, data }) => {
+    if (!req.user) return false
+    if (isPlatformAdmin(req.user)) return true
+    if (tenantIdsFor(req.user as any, roles).length === 0) return false
+    const target = resolveId((data as any)?.tenant)
+    if (target === null) return true
+    return hasTenantRole(req.user as any, target, roles)
+  }
 
 /** Scoped access for collections that carry the multi-tenant `tenant` field. */
-export const tenantScopedAccess = (roles: TenantRole[] = EVENT_ROLES): Access => ({ req }) => {
-  if (!req.user) return false
-  if (isPlatformAdmin(req.user)) return true
-  const ids = tenantIdsFor(req.user as any, roles)
-  if (ids.length === 0) return false
-  return { tenant: { in: ids } } as Where
-}
+export const tenantScopedAccess =
+  (roles: TenantRole[] = EVENT_ROLES): Access =>
+  ({ req }) => {
+    if (!req.user) return false
+    if (isPlatformAdmin(req.user)) return true
+    const ids = tenantIdsFor(req.user as any, roles)
+    if (ids.length === 0) return false
+    return { tenant: { in: ids } } as Where
+  }
 
 /**
  * Scoped access for collections that belong to a tenant through `event`
  * (orders, tickets, gallery-access) — resolves the tenant's event IDs.
  */
-export const eventScopedAccess = (roles: TenantRole[] = EVENT_ROLES): Access => async ({ req }) => {
-  if (!req.user) return false
-  if (isPlatformAdmin(req.user)) return true
-  const ids = tenantIdsFor(req.user as any, roles)
-  if (ids.length === 0) return false
-  const events = await req.payload.find({
-    collection: 'events',
-    where: { tenant: { in: ids } },
-    depth: 0,
-    limit: 1000,
-    pagination: false,
-    overrideAccess: true,
-  })
-  return { event: { in: events.docs.map((doc: any) => doc.id) } } as Where
-}
+export const eventScopedAccess =
+  (roles: TenantRole[] = EVENT_ROLES): Access =>
+  async ({ req }) => {
+    if (!req.user) return false
+    if (isPlatformAdmin(req.user)) return true
+    const ids = tenantIdsFor(req.user as any, roles)
+    if (ids.length === 0) return false
+    const events = await req.payload.find({
+      collection: 'events',
+      where: { tenant: { in: ids } },
+      depth: 0,
+      limit: 1000,
+      pagination: false,
+      overrideAccess: true,
+    })
+    return { event: { in: events.docs.map((doc: any) => doc.id) } } as Where
+  }
 
 /* --------------------------------------------------------------------------
  * Event draft workflow access
@@ -296,7 +300,16 @@ export const draftEventWriteAccess: Access = ({ req }) => {
   if (!req.user) return false
   if (isPlatformAdmin(req.user)) return true
   if (isModerator(req.user)) {
-    return { approvalStatus: { in: [...DRAFT_EVENT_STATUSES] } } as Where
+    // Drafts and submissions, plus approved events that were never switched on —
+    // those are still unpublished mistakes a moderator should be able to fix.
+    return {
+      or: [
+        { approvalStatus: { in: [...DRAFT_EVENT_STATUSES] } },
+        {
+          and: [{ approvalStatus: { equals: 'approved' } }, { enabled: { equals: false } }],
+        },
+      ],
+    } as Where
   }
   return tenantScopedAccess(EVENT_ROLES)({ req } as any)
 }

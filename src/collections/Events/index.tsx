@@ -16,6 +16,7 @@ import { organiserSaveStatus } from '@/utilities/reviewState'
 import { getStripe } from '@/utilities/stripe'
 import { TAG_OPTIONS } from '@/config/tags'
 import { applyModeratorDraftRules } from './moderatorRules'
+import { firstScheduleIssue } from '@/utilities/eventSchedule'
 
 
 export const Events: CollectionConfig = {
@@ -109,6 +110,18 @@ export const Events: CollectionConfig = {
             data.enabled = false
           }
         }
+        // A timestamp field will happily store any date, so a mistyped year
+        // (1483 for 2023) saved cleanly and the event quietly disappeared from
+        // every listing. Check the schedule here: every writer — organiser
+        // form, admin panel, REST and local API — passes through this hook.
+        const scheduleIssue = firstScheduleIssue({
+          start: (data as any).startDatetime ?? (originalDoc as any)?.startDatetime,
+          end: (data as any).endDatetime ?? (originalDoc as any)?.endDatetime,
+        })
+        if (scheduleIssue) {
+          throw new APIError(scheduleIssue.message, 400)
+        }
+
         // Sync with Stripe only if it's a paid event
         if ((operation === 'create' || operation === 'update') && data?.pricing?.type === 'paid') {
           try {

@@ -19,12 +19,16 @@ async function resolveAuthAndEvent(req: NextRequest, idParam: string) {
 
   let user: any = (req as any).user ?? null
   if (!user) {
-    const result = await payload.auth({ headers: req.headers, canSetHeaders: false }).catch(() => null)
+    const result = await payload
+      .auth({ headers: req.headers, canSetHeaders: false })
+      .catch(() => null)
     user = result?.user ?? null
   }
   if (!user) return { error: 'Unauthorized', status: 401 }
 
-  const event = await payload.findByID({ collection: 'events', id: eventId, depth: 1 }).catch(() => null)
+  const event = await payload
+    .findByID({ collection: 'events', id: eventId, depth: 1 })
+    .catch(() => null)
   if (!event) return { error: 'Event not found', status: 404 }
 
   if (!canAccessEvent(user, (event as any).tenant, eventId, EVENT_ROLES)) {
@@ -51,9 +55,9 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   }
 
   const { payload, user, event, eventId } = resolved
-  if (isModerator(user) && (event as any).approvalStatus === 'approved') {
+  if (isModerator(user) && (event as any).approvalStatus === 'approved' && (event as any).enabled) {
     return NextResponse.json(
-      { error: 'Published events can only be edited by a platform admin.' },
+      { error: 'Live events can only be edited by a platform admin.' },
       { status: 403 },
     )
   }
@@ -98,7 +102,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const updateData: any = {}
   if (body.title !== undefined) updateData.title = body.title
   if (body.description !== undefined) updateData.description = body.description
-  if (body.coverImage !== undefined) updateData.coverImage = body.coverImage ? Number(body.coverImage) : null
+  if (body.coverImage !== undefined)
+    updateData.coverImage = body.coverImage ? Number(body.coverImage) : null
   if (body.startDatetime !== undefined) updateData.startDatetime = body.startDatetime
   if (body.endDatetime !== undefined) updateData.endDatetime = body.endDatetime
   if (body.location !== undefined) {
@@ -106,23 +111,29 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       ? {
           location: body.location.location || '',
           mapLocation: body.location.mapLocation || body.location.location || '',
-          latitude: body.location.latitude !== undefined ? Number(body.location.latitude) : undefined,
-          longitude: body.location.longitude !== undefined ? Number(body.location.longitude) : undefined,
+          latitude:
+            body.location.latitude !== undefined ? Number(body.location.latitude) : undefined,
+          longitude:
+            body.location.longitude !== undefined ? Number(body.location.longitude) : undefined,
         }
       : null
   }
   if (body.tags !== undefined) updateData.tags = body.tags
-  
+
   const tenantId = (event as any).tenant?.id || (event as any).tenant
   let isTenantVerified = user.role === 'super-admin'
   let tenantDoc: any = null
   if (!isTenantVerified && tenantId) {
-    tenantDoc = await payload.findByID({
-      collection: 'tenants',
-      id: Number(tenantId),
-      overrideAccess: true,
-    }).catch(() => null)
-    isTenantVerified = Boolean((tenantDoc as any)?.verified || (tenantDoc as any)?.status === 'verified')
+    tenantDoc = await payload
+      .findByID({
+        collection: 'tenants',
+        id: Number(tenantId),
+        overrideAccess: true,
+      })
+      .catch(() => null)
+    isTenantVerified = Boolean(
+      (tenantDoc as any)?.verified || (tenantDoc as any)?.status === 'verified',
+    )
   }
 
   // Moderators never publish, even inside a verified organisation: the write is
@@ -196,11 +207,13 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
       let coverUrl: string | undefined = undefined
       const coverId = body.coverImage || (event as any).coverImage?.id || (event as any).coverImage
       if (coverId) {
-        const mediaDoc = await payload.findByID({
-          collection: 'media',
-          id: Number(coverId),
-          overrideAccess: true,
-        }).catch(() => null)
+        const mediaDoc = await payload
+          .findByID({
+            collection: 'media',
+            id: Number(coverId),
+            overrideAccess: true,
+          })
+          .catch(() => null)
         coverUrl = (mediaDoc as any)?.url || undefined
       }
 
@@ -231,9 +244,13 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     return NextResponse.json({ error: resolved.error }, { status: resolved.status })
   }
 
-  if (isModerator(resolved.user) && (resolved.event as any).approvalStatus === 'approved') {
+  if (
+    isModerator(resolved.user) &&
+    (resolved.event as any).approvalStatus === 'approved' &&
+    (resolved.event as any).enabled
+  ) {
     return NextResponse.json(
-      { error: 'Published events can only be taken down by a platform admin.' },
+      { error: 'Live events can only be taken down by a platform admin.' },
       { status: 403 },
     )
   }

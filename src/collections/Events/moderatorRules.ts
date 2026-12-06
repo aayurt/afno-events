@@ -31,10 +31,19 @@ export const applyModeratorDraftRules = ({
 
   const current = (originalDoc?.approvalStatus as string | undefined) ?? 'draft'
 
-  // Published events are locked: a moderator may not touch anything that is
-  // already live. (Access control already blocks this, this is the hard guard.)
+  // Live events are locked: a moderator may not touch anything already on sale.
+  // (Access control already blocks this, this is the hard guard.)
+  if (current === 'approved' && originalDoc?.enabled === true) {
+    throw new APIError('Live events can only be edited by a platform admin.', 403)
+  }
+
+  // Approved but never switched on — a mistake caught before release (a typo'd
+  // date, say). Let a moderator repair it, and send it back for review: the
+  // review covered content that has now changed.
   if (current === 'approved') {
-    throw new APIError('Published events can only be edited by a platform admin.', 403)
+    data.enabled = false
+    data.approvalStatus = 'pending_review'
+    return
   }
 
   // Never persist a publish flag, whatever the payload contained.

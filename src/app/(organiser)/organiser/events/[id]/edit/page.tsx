@@ -80,7 +80,9 @@ export default function EditEventPage() {
       }
     }
     load()
-    return () => { active = false }
+    return () => {
+      active = false
+    }
   }, [id, router])
 
   const handleUpdate = async (formData: any) => {
@@ -117,7 +119,9 @@ export default function EditEventPage() {
         throw new Error(err.error || 'Failed to resubmit event')
       }
       const updated = await res.json().catch(() => null)
-      setApprovalStatus(updated?.approvalStatus || (isTenantVerified ? 'approved' : 'pending_review'))
+      setApprovalStatus(
+        updated?.approvalStatus || (isTenantVerified ? 'approved' : 'pending_review'),
+      )
     } catch (err: any) {
       setResubmitError(err.message || 'Failed to resubmit event')
     } finally {
@@ -165,8 +169,14 @@ export default function EditEventPage() {
       <>
         <OrganiserHeader title="Edit Event" />
         <div className="mx-auto max-w-4xl px-4 py-16 text-center space-y-4">
-          <p className="text-destructive font-mono font-semibold text-sm">{error || 'Event not found'}</p>
-          <Button asChild variant="outline" className="rounded-[4px] font-mono text-xs border-alpine-500/30">
+          <p className="text-destructive font-mono font-semibold text-sm">
+            {error || 'Event not found'}
+          </p>
+          <Button
+            asChild
+            variant="outline"
+            className="rounded-[4px] font-mono text-xs border-alpine-500/30"
+          >
             <Link href="/organiser/dashboard">Return to dashboard</Link>
           </Button>
         </div>
@@ -229,7 +239,9 @@ export default function EditEventPage() {
                   requested changes and resubmit it for review.
                 </p>
                 {resubmitError && (
-                  <p className="font-mono text-[11px] text-rose-600 dark:text-rose-400">{resubmitError}</p>
+                  <p className="font-mono text-[11px] text-rose-600 dark:text-rose-400">
+                    {resubmitError}
+                  </p>
                 )}
               </div>
               <Button
@@ -238,7 +250,11 @@ export default function EditEventPage() {
                 onClick={() => handleResubmit(true)}
                 className="gap-1.5 font-mono text-xs h-8 rounded-[4px] shrink-0"
               >
-                {resubmitting ? <Loader2 size={13} className="animate-spin" /> : <ArrowUpRight size={13} />}
+                {resubmitting ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  <ArrowUpRight size={13} />
+                )}
                 Resubmit for review
               </Button>
             </div>
@@ -257,14 +273,14 @@ export default function EditEventPage() {
           </div>
         )}
 
-        {isModeratorMode && approvalStatus === 'approved' ? (
+        {isModeratorMode && approvalStatus === 'approved' && eventData?.enabled ? (
           <div className="rounded-[6px] border border-alpine-500/35 bg-white dark:bg-slate-900 p-5 space-y-2">
             <p className="font-mono text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
               Published event — read only
             </p>
             <p className="text-xs sm:text-sm text-slate-700 dark:text-slate-300">
-              This event is live. Only a platform admin can edit or take down a published event;
-              moderators work on drafts and pending submissions.
+              This event is live. Only a platform admin can edit or take down an event that is on
+              sale; moderators can still fix approved events that were never switched on.
             </p>
             <Button
               asChild

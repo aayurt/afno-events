@@ -59,13 +59,42 @@ describe('moderator draft rules', () => {
     expect(data.enabled).toBe(false)
   })
 
-  it('refuses to edit a published event', () => {
+  it('refuses to edit a live event', () => {
     expect(() =>
       applyModeratorDraftRules({
         data: { title: 'sneaky' },
         operation: 'update',
         originalDoc: approvedDoc,
       }),
-    ).toThrowError(/Published events/)
+    ).toThrowError(/Live events/)
+  })
+
+  it('lets a moderator repair an approved event that was never switched on', () => {
+    // A typo'd date approved by mistake: still unpublished, so a moderator can
+    // fix it — but the review covered content that has now changed, so the save
+    // goes back to review and stays offline.
+    const data: any = { startDatetime: '2027-12-24T22:00:00.000Z' }
+
+    applyModeratorDraftRules({
+      data,
+      operation: 'update',
+      originalDoc: { approvalStatus: 'approved', enabled: false },
+    })
+
+    expect(data.approvalStatus).toBe('pending_review')
+    expect(data.enabled).toBe(false)
+  })
+
+  it('keeps a repair offline even if the payload asks for publication', () => {
+    const data: any = { enabled: true, approvalStatus: 'approved' }
+
+    applyModeratorDraftRules({
+      data,
+      operation: 'update',
+      originalDoc: { approvalStatus: 'approved', enabled: false },
+    })
+
+    expect(data.enabled).toBe(false)
+    expect(data.approvalStatus).toBe('pending_review')
   })
 })

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
+import { firstScheduleIssue } from '@/utilities/eventSchedule'
 import { TAG_OPTIONS } from '@/config/tags'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -94,9 +95,11 @@ export function EventForm({
   const [isUploading, setIsUploading] = useState(false)
 
   const [showcaseImageIds, setShowcaseImageIds] = useState<number[]>(
-    initial?.showcaseImages?.map((s) => (typeof s.image === 'object' ? s.image.id : s.image)) || []
+    initial?.showcaseImages?.map((s) => (typeof s.image === 'object' ? s.image.id : s.image)) || [],
   )
-  const [showcaseImageUrls, setShowcaseImageUrls] = useState<string[]>(initial?.showcaseImageUrls || [])
+  const [showcaseImageUrls, setShowcaseImageUrls] = useState<string[]>(
+    initial?.showcaseImageUrls || [],
+  )
   const [isGalleryUploading, setIsGalleryUploading] = useState(false)
 
   const toLocalInput = (iso?: string, timeZone?: string) => {
@@ -189,10 +192,10 @@ export function EventForm({
           maxPerOrder: (t as any).maxPerOrder ?? null,
           totalStock: (t as any).totalStock ?? null,
         }))
-      : [{ name: 'General Admission', price: 15, description: 'Standard event entry' }]
+      : [{ name: 'General Admission', price: 15, description: 'Standard event entry' }],
   )
 
-  const [isEnabled, setIsEnabled] = useState(initial?.enabled ?? (initial?.publish ?? true))
+  const [isEnabled, setIsEnabled] = useState(initial?.enabled ?? initial?.publish ?? true)
   const [isBookable, setIsBookable] = useState(initial?.isBookable ?? true)
   const [timezone, setTimezone] = useState(initial?.timezone || 'Europe/London')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -213,9 +216,7 @@ export function EventForm({
         if (!active || !data) return
         // Super-admins and moderators act across organisations, so they pick the
         // target tenant explicitly; a member files under their own by default.
-        setIsStaffPicker(
-          data.user?.role === 'super-admin' || data.user?.role === 'moderator',
-        )
+        setIsStaffPicker(data.user?.role === 'super-admin' || data.user?.role === 'moderator')
         const list = Array.isArray(data.tenants) ? data.tenants : []
         setMyTenants(list)
         if (!initial?.id && selectedTenantId == null && list.length > 0) {
@@ -269,7 +270,7 @@ export function EventForm({
 
   const handleTagToggle = (tagValue: string) => {
     setSelectedTags((prev) =>
-      prev.includes(tagValue) ? prev.filter((t) => t !== tagValue) : [...prev, tagValue]
+      prev.includes(tagValue) ? prev.filter((t) => t !== tagValue) : [...prev, tagValue],
     )
   }
 
@@ -385,7 +386,7 @@ export function EventForm({
 
   const handleSubmit = async (
     e?: React.FormEvent,
-    forceStatus?: { enabled?: boolean; isBookable?: boolean }
+    forceStatus?: { enabled?: boolean; isBookable?: boolean },
   ) => {
     if (e) e.preventDefault()
     if (!title.trim()) {
@@ -398,7 +399,8 @@ export function EventForm({
     }
 
     const finalEnabled = forceStatus?.enabled !== undefined ? forceStatus.enabled : isEnabled
-    const finalBookable = forceStatus?.isBookable !== undefined ? forceStatus.isBookable : isBookable
+    const finalBookable =
+      forceStatus?.isBookable !== undefined ? forceStatus.isBookable : isBookable
 
     setIsSubmitting(true)
     setError(null)
@@ -424,11 +426,22 @@ export function EventForm({
           ]
 
     const tz = timezone || 'Europe/London'
-    const startIso = startDatetime ? zonedTimeToUtc(startDatetime, tz) : new Date().toISOString()
+
+    if (!startDatetime) {
+      setError('An event needs a start date and time.')
+      setIsSubmitting(false)
+      return
+    }
+
+    const startIso = zonedTimeToUtc(startDatetime, tz)
     const endIso = endDatetime ? zonedTimeToUtc(endDatetime, tz) : startIso
 
-    if (endDatetime && new Date(endIso).getTime() < new Date(startIso).getTime()) {
-      setError('Event end time must be after the start time.')
+    // Same rules the server enforces (src/utilities/eventSchedule.ts): catch a
+    // typo'd year here so the organiser gets the message inline instead of a
+    // rejected save. A timestamp field would otherwise store any date at all.
+    const scheduleIssue = firstScheduleIssue({ start: startIso, end: endIso })
+    if (scheduleIssue) {
+      setError(scheduleIssue.message)
       setIsSubmitting(false)
       return
     }
@@ -500,16 +513,22 @@ export function EventForm({
     }
   }
 
-  const readinessChecks = useMemo(() => [
-    { label: 'Event title entered', complete: Boolean(title.trim().length > 0) },
-    { label: 'Poster artwork uploaded', complete: Boolean(coverImageUrl) },
-    { label: 'Date & schedule set', complete: Boolean(startDatetime) },
-    { label: 'Venue location specified', complete: Boolean(locationData.location?.trim()) },
-    {
-      label: 'Ticket tier configured',
-      complete: pricingType === 'free' ? true : ticketRows.length > 0 && ticketRows.some((t) => t.name.trim().length > 0),
-    },
-  ], [title, coverImageUrl, startDatetime, locationData.location, pricingType, ticketRows])
+  const readinessChecks = useMemo(
+    () => [
+      { label: 'Event title entered', complete: Boolean(title.trim().length > 0) },
+      { label: 'Poster artwork uploaded', complete: Boolean(coverImageUrl) },
+      { label: 'Date & schedule set', complete: Boolean(startDatetime) },
+      { label: 'Venue location specified', complete: Boolean(locationData.location?.trim()) },
+      {
+        label: 'Ticket tier configured',
+        complete:
+          pricingType === 'free'
+            ? true
+            : ticketRows.length > 0 && ticketRows.some((t) => t.name.trim().length > 0),
+      },
+    ],
+    [title, coverImageUrl, startDatetime, locationData.location, pricingType, ticketRows],
+  )
 
   const readyCount = readinessChecks.filter((c) => c.complete).length
 
@@ -530,13 +549,18 @@ export function EventForm({
           {showTenantPicker && (
             <Card className="rounded-[6px] border border-alpine-500/35 dark:border-alpine-400/35 bg-white dark:bg-slate-900 shadow-card">
               <CardContent className="p-4 sm:p-5 space-y-2">
-                <Label htmlFor="eventTenant" className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                <Label
+                  htmlFor="eventTenant"
+                  className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                >
                   Target Organisation <span className="text-destructive">*</span>
                 </Label>
                 <select
                   id="eventTenant"
                   value={selectedTenantId ?? ''}
-                  onChange={(e) => setSelectedTenantId(e.target.value ? Number(e.target.value) : null)}
+                  onChange={(e) =>
+                    setSelectedTenantId(e.target.value ? Number(e.target.value) : null)
+                  }
                   className="h-9 rounded-[4px] border border-alpine-500/30 bg-white dark:bg-slate-900 px-3 text-xs font-mono w-full"
                   required
                 >
@@ -565,7 +589,10 @@ export function EventForm({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="title" className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                <Label
+                  htmlFor="title"
+                  className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                >
                   Event Title <span className="text-destructive">*</span>
                 </Label>
                 <Input
@@ -579,7 +606,10 @@ export function EventForm({
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="description" className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                <Label
+                  htmlFor="description"
+                  className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                >
                   Description & Highlights
                 </Label>
                 <Textarea
@@ -609,14 +639,17 @@ export function EventForm({
                   ) : (
                     <div className="text-center p-2 text-slate-400 dark:text-slate-600">
                       <ImageIcon size={26} className="mx-auto mb-1 opacity-50" />
-                      <span className="text-[9px] font-mono uppercase tracking-wider">4:5 Poster</span>
+                      <span className="text-[9px] font-mono uppercase tracking-wider">
+                        4:5 Poster
+                      </span>
                     </div>
                   )}
                 </div>
 
                 <div className="space-y-2.5 flex-1 w-full text-center sm:text-left">
                   <p className="text-xs text-muted-foreground leading-relaxed">
-                    Upload official event poster flyer. High-resolution JPG, PNG or WebP (up to 25MB). Tall portrait displays best on mobile feeds.
+                    Upload official event poster flyer. High-resolution JPG, PNG or WebP (up to
+                    25MB). Tall portrait displays best on mobile feeds.
                   </p>
 
                   <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
@@ -666,7 +699,8 @@ export function EventForm({
                 <span>3. SHOWCASE GALLERY (OPTIONAL)</span>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Add additional photos of the venue, past editions, or artist line-ups for the public event carousel.
+                Add additional photos of the venue, past editions, or artist line-ups for the public
+                event carousel.
               </p>
 
               <div className="space-y-3">
@@ -696,7 +730,11 @@ export function EventForm({
                         key={idx}
                         className="relative aspect-square rounded-[4px] overflow-hidden bg-alpine-50 dark:bg-slate-950 border border-alpine-500/25 group"
                       >
-                        <img src={url} alt={`Showcase ${idx + 1}`} className="w-full h-full object-cover" />
+                        <img
+                          src={url}
+                          alt={`Showcase ${idx + 1}`}
+                          className="w-full h-full object-cover"
+                        />
                         <button
                           type="button"
                           onClick={() => removeShowcaseImage(idx)}
@@ -723,7 +761,10 @@ export function EventForm({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="space-y-1.5">
-                  <Label htmlFor="startDatetime" className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  <Label
+                    htmlFor="startDatetime"
+                    className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                  >
                     Event Starts <span className="text-destructive">*</span>
                   </Label>
                   <Input
@@ -737,7 +778,10 @@ export function EventForm({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="endDatetime" className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  <Label
+                    htmlFor="endDatetime"
+                    className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                  >
                     Event Ends
                   </Label>
                   <Input
@@ -750,7 +794,10 @@ export function EventForm({
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">
-                  <Label htmlFor="timezone" className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                  <Label
+                    htmlFor="timezone"
+                    className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                  >
                     Event Timezone
                   </Label>
                   <select
@@ -785,10 +832,7 @@ export function EventForm({
                 <span>5. VENUE & MAP LOCATION</span>
               </div>
 
-              <VenueMapPicker
-                value={locationData}
-                onChange={(loc) => setLocationData(loc)}
-              />
+              <VenueMapPicker value={locationData} onChange={(loc) => setLocationData(loc)} />
             </CardContent>
           </Card>
 
@@ -829,7 +873,10 @@ export function EventForm({
               {pricingType === 'paid' ? (
                 <div className="space-y-4 pt-1">
                   <div className="space-y-1.5">
-                    <Label htmlFor="priceRange" className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                    <Label
+                      htmlFor="priceRange"
+                      className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                    >
                       Display Price Range
                     </Label>
                     <Input
@@ -873,13 +920,17 @@ export function EventForm({
                             />
 
                             <div className="flex items-center gap-1 w-28 shrink-0">
-                              <span className="text-xs font-bold font-mono text-muted-foreground">£</span>
+                              <span className="text-xs font-bold font-mono text-muted-foreground">
+                                £
+                              </span>
                               <Input
                                 type="number"
                                 step="0.01"
                                 min="0"
                                 value={row.price}
-                                onChange={(e) => updateTicketRow(idx, 'price', parseFloat(e.target.value) || 0)}
+                                onChange={(e) =>
+                                  updateTicketRow(idx, 'price', parseFloat(e.target.value) || 0)
+                                }
                                 placeholder="Price"
                                 className="h-8 rounded-[4px] text-xs font-mono font-bold bg-white dark:bg-slate-900 border-alpine-500/30"
                                 required
@@ -916,7 +967,11 @@ export function EventForm({
                                 value={row.maxPerOrder ?? ''}
                                 onChange={(e) => {
                                   const v = parseInt(e.target.value, 10)
-                                  updateTicketRow(idx, 'maxPerOrder', Number.isInteger(v) && v > 0 ? v : null)
+                                  updateTicketRow(
+                                    idx,
+                                    'maxPerOrder',
+                                    Number.isInteger(v) && v > 0 ? v : null,
+                                  )
                                 }}
                                 placeholder="No limit"
                                 className="h-7 rounded-[4px] text-xs bg-white dark:bg-slate-900 border-alpine-500/25 w-24"
@@ -924,7 +979,9 @@ export function EventForm({
                             </div>
 
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] text-muted-foreground">Total stock:</span>
+                              <span className="text-[11px] text-muted-foreground">
+                                Total stock:
+                              </span>
                               <Input
                                 type="number"
                                 min="1"
@@ -932,7 +989,11 @@ export function EventForm({
                                 value={row.totalStock ?? ''}
                                 onChange={(e) => {
                                   const v = parseInt(e.target.value, 10)
-                                  updateTicketRow(idx, 'totalStock', Number.isInteger(v) && v > 0 ? v : null)
+                                  updateTicketRow(
+                                    idx,
+                                    'totalStock',
+                                    Number.isInteger(v) && v > 0 ? v : null,
+                                  )
                                 }}
                                 placeholder="Unlimited"
                                 className="h-7 rounded-[4px] text-xs bg-white dark:bg-slate-900 border-alpine-500/25 w-24"
@@ -1065,8 +1126,8 @@ export function EventForm({
                 <div className="p-3 rounded-[4px] border border-amber-500/40 bg-amber-500/10 text-xs font-mono text-amber-700 dark:text-amber-400">
                   {statusNotice || (
                     <>
-                      Organiser account is pending verification. Publishing will queue this event
-                      in <strong>Pending Review</strong>.
+                      Organiser account is pending verification. Publishing will queue this event in{' '}
+                      <strong>Pending Review</strong>.
                     </>
                   )}
                 </div>
@@ -1085,7 +1146,10 @@ export function EventForm({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono font-bold text-xs flex items-center gap-1.5 text-slate-900 dark:text-slate-100">
-                      <Eye size={14} className={isEnabled ? 'text-emerald-500' : 'text-slate-400'} />
+                      <Eye
+                        size={14}
+                        className={isEnabled ? 'text-emerald-500' : 'text-slate-400'}
+                      />
                       Listing Visibility
                     </span>
                     <span
@@ -1117,7 +1181,10 @@ export function EventForm({
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono font-bold text-xs flex items-center gap-1.5 text-slate-900 dark:text-slate-100">
-                      <Ticket size={14} className={isBookable ? 'text-emerald-500' : 'text-amber-500'} />
+                      <Ticket
+                        size={14}
+                        className={isBookable ? 'text-emerald-500' : 'text-amber-500'}
+                      />
                       Ticket Checkout
                     </span>
                     <span
@@ -1261,9 +1328,7 @@ export function EventForm({
                 <div className="absolute top-2.5 right-2.5 flex items-center gap-1">
                   <span
                     className={`px-2 py-0.5 rounded-[3px] font-mono text-[9px] font-bold uppercase tracking-wider shadow-xs ${
-                      isEnabled
-                        ? 'bg-emerald-500 text-white'
-                        : 'bg-slate-800/85 text-slate-300'
+                      isEnabled ? 'bg-emerald-500 text-white' : 'bg-slate-800/85 text-slate-300'
                     }`}
                   >
                     {isEnabled ? 'LIVE' : 'DRAFT'}
@@ -1292,7 +1357,9 @@ export function EventForm({
                 <div className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-400">
                   <MapPin size={13} className="text-alpine-500 mt-0.5 shrink-0" />
                   <span className="line-clamp-1 font-mono text-[11px]">
-                    {locationData.location || locationData.mapLocation || 'Venue location to be announced'}
+                    {locationData.location ||
+                      locationData.mapLocation ||
+                      'Venue location to be announced'}
                   </span>
                 </div>
 
@@ -1335,7 +1402,9 @@ export function EventForm({
                 {pricingType === 'free' ? (
                   <div className="p-2 rounded-[4px] border border-alpine-500/20 bg-white dark:bg-slate-900 flex items-center justify-between text-xs font-mono">
                     <div>
-                      <div className="font-semibold text-slate-900 dark:text-slate-100">Free Admission</div>
+                      <div className="font-semibold text-slate-900 dark:text-slate-100">
+                        Free Admission
+                      </div>
                       <div className="text-[10px] text-muted-foreground">
                         {freeTotalStock ? `${freeTotalStock} capacity` : 'Unlimited capacity'}
                         {freeMaxPerOrder ? ` • Max ${freeMaxPerOrder}/order` : ''}

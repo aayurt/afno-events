@@ -210,7 +210,16 @@ describe('events access', () => {
   })
 
   it('moderators may only mutate unpublished events', () => {
-    const unpublishedOnly = { approvalStatus: { in: [...DRAFT_EVENT_STATUSES] } }
+    // Drafts and submissions, plus approved events that were never switched on:
+    // those are still unpublished mistakes a moderator should be able to repair.
+    const unpublishedOnly = {
+      or: [
+        { approvalStatus: { in: [...DRAFT_EVENT_STATUSES] } },
+        {
+          and: [{ approvalStatus: { equals: 'approved' } }, { enabled: { equals: false } }],
+        },
+      ],
+    }
     expect(eventsAccess.update(req(moderator))).toEqual(unpublishedOnly)
     expect(eventsAccess.delete(req(moderator))).toEqual(unpublishedOnly)
   })
