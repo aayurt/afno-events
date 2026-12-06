@@ -15,6 +15,7 @@ import {
   permissionsFor,
   tenantCreateAccess,
   tenantIdsFor,
+  type TenantRole,
 } from '@/access/tenancy'
 import { anyone } from '@/access/anyone'
 import { authenticated } from '@/access/authenticated'
@@ -121,19 +122,48 @@ describe('capabilities', () => {
     expect(permissionsFor(['tenant-owner'])).toEqual([
       'manage-events',
       'manage-money',
+      'manage-profile',
       'view-team',
       'manage-team',
+      'delete-organisation',
       'scan',
     ])
     expect(permissionsFor(['tenant-admin'])).toEqual([
       'manage-events',
       'manage-money',
+      'manage-profile',
       'view-team',
       'scan',
     ])
     expect(permissionsFor(['tenant-manager'])).toEqual(['manage-events', 'scan'])
     expect(permissionsFor(['tenant-check-in'])).toEqual(['scan'])
     expect(permissionsFor(['tenant-viewer'])).toEqual([])
+  })
+
+  // The organiser portal's read-only profile leans on these two: they are the
+  // UI mirror of PATCH/DELETE /api/organiser/tenant/[id]. If the API gate ever
+  // moves, this test is where the mismatch shows up.
+  it('derives profile editing and deletion from the same role groups as the API', () => {
+    // Assert against the constants the tenant route itself checks, so a change
+    // to MONEY_ROLES/OWNER_ROLES can never silently desync the portal's gates.
+    const otherRoles: TenantRole[] = ['tenant-manager', 'tenant-check-in', 'tenant-viewer']
+
+    for (const role of MONEY_ROLES) {
+      expect(permissionsFor([role])).toContain('manage-profile')
+    }
+    for (const role of OWNER_ROLES) {
+      expect(permissionsFor([role])).toContain('delete-organisation')
+    }
+    for (const role of otherRoles) {
+      expect(permissionsFor([role])).not.toContain('manage-profile')
+      expect(permissionsFor([role])).not.toContain('delete-organisation')
+    }
+
+    // Deletion is the narrower right: an admin may edit the profile but only an
+    // owner may delete the organisation (PATCH = MONEY_ROLES, DELETE = OWNER_ROLES).
+    for (const role of MONEY_ROLES.filter((r) => !OWNER_ROLES.includes(r))) {
+      expect(permissionsFor([role])).not.toContain('delete-organisation')
+    }
   })
 })
 

@@ -43,7 +43,14 @@ export async function GET(req: NextRequest) {
   }
 
   const tenantIds = tenantIdsFor(user)
-  let tenants: { id: number; name: string; slug: string }[] = []
+  let tenants: {
+    id: number
+    name: string
+    slug: string
+    contactInfo: { phone?: string | null; email?: string | null } | null
+    description: string | null
+    organisationImage: unknown
+  }[] = []
 
   // Super-admins act across every organisation: no memberships means the
   // full tenant list (powers the organisation picker in the portal).
@@ -52,7 +59,9 @@ export async function GET(req: NextRequest) {
     const result = await payload.find({
       collection: 'tenants',
       where: listAll ? {} : { id: { in: tenantIds } },
-      depth: 0,
+      // depth 1 populates the organisation logo (and a membership row's
+      // tenant/assignedEvents) so the read-only profile has no second fetch.
+      depth: 1,
       limit: listAll ? 100 : 20,
       sort: 'name',
       overrideAccess: true,
@@ -61,6 +70,9 @@ export async function GET(req: NextRequest) {
       id: t.id,
       name: t.name,
       slug: t.slug,
+      contactInfo: t.contactInfo ?? null,
+      description: t.description ?? null,
+      organisationImage: t.organisationImage ?? null,
       verified: Boolean(t.verified || t.status === 'verified'),
       status: t.status || (t.verified ? 'verified' : 'pending'),
       roles: getMembershipRoles(user, t.id),
@@ -68,6 +80,9 @@ export async function GET(req: NextRequest) {
         ? permissionsFor(READ_ROLES)
         : permissionsFor(getMembershipRoles(user, t.id)),
       assignedEvents: assignedEventsFor(user, t.id),
+      // The portal needs to tell "member of this organisation" apart from the
+      // super-admin's "sees every organisation" view.
+      isMembership: !listAll,
     }))
   }
 

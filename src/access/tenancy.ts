@@ -34,7 +34,10 @@ export const TENANT_ROLE_OPTIONS: { label: string; value: TenantRole }[] = [
 /** Events, guests, media, event photos. */
 export const EVENT_ROLES: TenantRole[] = ['tenant-owner', 'tenant-admin', 'tenant-manager']
 
-/** Money: refunds, payouts, revenue. */
+/**
+ * Money (refunds, payouts, revenue) plus the organisation profile itself:
+ * `PATCH /api/organiser/tenant/[id]` gates on these same roles.
+ */
 export const MONEY_ROLES: TenantRole[] = ['tenant-owner', 'tenant-admin']
 
 /** Team management and deleting the organisation. */
@@ -51,11 +54,20 @@ export const CHECK_IN_ROLES: TenantRole[] = [
 /** Any membership, including read-only. */
 export const READ_ROLES: TenantRole[] = [...TENANT_ROLES]
 
-/** Capabilities the organiser portal uses to gate its own UI. */
+/**
+ * Capabilities the organiser portal uses to gate its own UI.
+ *
+ * `manage-profile` and `delete-organisation` deliberately mirror the role
+ * checks in `PATCH`/`DELETE /api/organiser/tenant/[id]` so the portal never
+ * offers an action the API would reject: the profile is editable by
+ * owner/admin and only an owner may delete the organisation.
+ */
 export type TenantPermission =
   | 'manage-events'
   | 'manage-money'
+  | 'manage-profile'
   | 'manage-team'
+  | 'delete-organisation'
   | 'view-team'
   | 'scan'
 
@@ -64,8 +76,10 @@ export const permissionsFor = (roles: TenantRole[]): TenantPermission[] => {
   const held = new Set(roles)
   const permissions: TenantPermission[] = []
   if (EVENT_ROLES.some((role) => held.has(role))) permissions.push('manage-events')
-  if (MONEY_ROLES.some((role) => held.has(role))) permissions.push('manage-money', 'view-team')
-  if (OWNER_ROLES.some((role) => held.has(role))) permissions.push('manage-team')
+  if (MONEY_ROLES.some((role) => held.has(role)))
+    permissions.push('manage-money', 'manage-profile', 'view-team')
+  if (OWNER_ROLES.some((role) => held.has(role)))
+    permissions.push('manage-team', 'delete-organisation')
   if (CHECK_IN_ROLES.some((role) => held.has(role))) permissions.push('scan')
   return permissions
 }

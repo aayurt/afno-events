@@ -619,7 +619,7 @@ export default function OrganiserDashboardPage() {
               </span>
             </div>
             <Link
-              href="/organiser/profile/edit"
+              href="/organiser/profile"
               className="font-mono text-[11px] font-medium text-amber-600 dark:text-amber-400 hover:underline shrink-0"
             >
               Review Profile →

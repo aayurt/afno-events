@@ -30,6 +30,7 @@ export function OrganiserHeader({
     permissions: string[]
   } | null>(null)
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
+  const [accountLabel, setAccountLabel] = useState('')
 
   useEffect(() => {
     setMounted(true)
@@ -37,6 +38,7 @@ export function OrganiserHeader({
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         setIsPlatformAdmin(Boolean(data?.user?.isPlatformAdmin))
+        setAccountLabel(String(data?.user?.name || data?.user?.email || ''))
         if (data?.tenants?.[0]) {
           const t = data.tenants[0]
           setTenant({
@@ -66,8 +68,22 @@ export function OrganiserHeader({
   const isDashboard = pathname === '/organiser/dashboard'
   const isScanner = pathname?.includes('/scanner')
   const isProfile = pathname?.includes('/profile')
+  const isAccount = pathname?.includes('/account')
   const isNewEvent = pathname?.includes('/events/new')
   const isAuthView = pathname === '/organiser/login' || pathname === '/organiser/register' || pathname?.includes('/forgot-password') || pathname?.includes('/reset-password')
+
+  // Two-letter marker for the account chip; the full name/email stays in the
+  // tooltip. For emails only the local part counts, so "ana@gmail.com" reads
+  // "AN" rather than "AG".
+  const initialsSource = accountLabel.includes('@')
+    ? (accountLabel.trim().split('@')[0] ?? '')
+    : accountLabel.trim()
+  const initials = initialsSource
+    .split(/[\s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('')
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-alpine-500/25 dark:border-alpine-400/25 bg-white dark:bg-slate-950 backdrop-blur-md transition-colors duration-150">
@@ -142,8 +158,8 @@ export function OrganiserHeader({
 
           {!isAuthView && (
             <Link
-              href="/organiser/profile/edit"
-              title="Organiser Profile"
+              href="/organiser/profile"
+              title="Organisation Profile"
               className={`h-8 px-2.5 inline-flex items-center gap-1.5 rounded-[4px] border font-mono text-[11px] transition-colors whitespace-nowrap hidden sm:inline-flex ${
                 isProfile
                   ? 'border-alpine-500 bg-alpine-500/15 text-alpine-600 dark:text-alpine-400'
@@ -152,6 +168,21 @@ export function OrganiserHeader({
             >
               <User className="w-3.5 h-3.5" />
               <span>PROFILE</span>
+            </Link>
+          )}
+
+          {!isAuthView && (
+            <Link
+              href="/organiser/account"
+              title={accountLabel ? `Your account — ${accountLabel}` : 'Your account'}
+              aria-label={accountLabel ? `Your account — ${accountLabel}` : 'Your account'}
+              className={`h-8 w-8 inline-flex items-center justify-center rounded-full border font-mono text-[10px] font-bold uppercase transition-colors shrink-0 ${
+                isAccount
+                  ? 'border-alpine-500 bg-alpine-500/15 text-alpine-600 dark:text-alpine-400'
+                  : 'border-alpine-500/35 dark:border-alpine-400/35 bg-white dark:bg-slate-800 hover:bg-alpine-500/10 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              {initials || <User className="w-3.5 h-3.5 text-alpine-500" />}
             </Link>
           )}
 

@@ -26,6 +26,11 @@ import {
   User,
 } from 'lucide-react'
 import { OrganiserHeader } from '@/components/organiser/OrganiserHeader'
+import {
+  OrganiserBrandGuidelines,
+  OrganiserBrandPreview,
+} from '@/components/organiser/OrganiserBrandPreview'
+import { getThumbnailImageUrl } from '@/utilities/getCardImageUrl'
 
 export default function OrganiserProfileEditPage() {
   const router = useRouter()
@@ -54,6 +59,7 @@ export default function OrganiserProfileEditPage() {
   const [deleting, setDeleting] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [permissions, setPermissions] = useState<string[]>([])
 
   useEffect(() => {
     let cancelled = false
@@ -69,15 +75,13 @@ export default function OrganiserProfileEditPage() {
         if (data.tenants && data.tenants.length > 0) {
           const t = data.tenants[0]
           setTenant(t)
+          setPermissions(Array.isArray(t.permissions) ? t.permissions : [])
           setName(t.name || '')
           setPhone(t.contactInfo?.phone || '')
           setEmail(t.contactInfo?.email || '')
           setDescription(t.description || '')
-          if (t.organisationImage) {
-            const img = typeof t.organisationImage === 'object' ? t.organisationImage : null
-            const url = img?.sizes?.card?.url || img?.sizes?.thumbnail?.url || img?.url
-            if (url) setAvatarUrl(url)
-          }
+          const logoUrl = getThumbnailImageUrl(t.organisationImage)
+          if (logoUrl) setAvatarUrl(logoUrl)
         }
       } catch {
         router.replace('/organiser/login')
@@ -147,7 +151,7 @@ export default function OrganiserProfileEditPage() {
         throw new Error(err.error || 'Failed to update profile')
       }
       setSuccess(true)
-      setTimeout(() => router.push('/organiser/dashboard'), 900)
+      setTimeout(() => router.push('/organiser/profile'), 900)
     } catch (err: any) {
       setError(err.message || 'Failed to update profile')
     } finally {
@@ -212,7 +216,39 @@ export default function OrganiserProfileEditPage() {
     )
   }
 
+  const canEditProfile = permissions.includes('manage-profile')
+  const canDeleteOrg = permissions.includes('delete-organisation')
+
+  // Mirrors the read-only profile page so the preview cannot claim "verified"
+  // for an organisation that is still awaiting review.
+  const previewStatus: { label: string; tone: 'success' | 'warning' | 'danger' } = tenant?.verified
+    ? { label: 'Verified organiser', tone: 'success' }
+    : tenant?.status === 'rejected'
+      ? { label: 'Rejected', tone: 'danger' }
+      : { label: 'Pending review', tone: 'warning' }
+
   const isVerified = tenant.verified === true || tenant.status === 'verified'
+
+  // Defence in depth: the API already rejects non-admin PATCHes, so never offer
+  // the form to a member whose role cannot save it.
+  if (!canEditProfile) {
+    return (
+      <>
+        <OrganiserHeader title="Profile" />
+        <div className="mx-auto max-w-md py-16 px-4 text-center space-y-4">
+          <ShieldCheck size={40} className="mx-auto text-alpine-500 opacity-60" />
+          <h1 className="text-xl font-bold font-sans">Read-only Access</h1>
+          <p className="text-xs font-mono text-muted-foreground">
+            Your role can view the organisation profile but not change it. Ask an owner or admin if
+            something needs updating.
+          </p>
+          <Button asChild className="rounded-[4px] font-mono text-xs bg-alpine-600 hover:bg-alpine-700 text-white">
+            <Link href="/organiser/profile">View Profile</Link>
+          </Button>
+        </div>
+      </>
+    )
+  }
 
   return (
     <>
@@ -221,10 +257,10 @@ export default function OrganiserProfileEditPage() {
         {/* Top Header */}
         <div>
           <Link
-            href="/organiser/dashboard"
+            href="/organiser/profile"
             className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-muted-foreground hover:text-foreground mb-3 transition-colors"
           >
-            <ArrowLeft size={13} className="text-alpine-500" /> Back to Dashboard
+            <ArrowLeft size={13} className="text-alpine-500" /> Back to profile
           </Link>
           <div className="flex items-center justify-between">
             <div>
@@ -387,7 +423,7 @@ export default function OrganiserProfileEditPage() {
                     <Button
                       type="button"
                       variant="outline"
-                      onClick={() => router.push('/organiser/dashboard')}
+                      onClick={() => router.push('/organiser/profile')}
                       className="rounded-[4px] h-9 px-4 text-xs font-mono border-alpine-500/35 hover:bg-alpine-50 dark:hover:bg-slate-800"
                     >
                       DISCARD
@@ -397,26 +433,27 @@ export default function OrganiserProfileEditPage() {
               </CardContent>
             </Card>
 
-            {/* Danger Zone */}
-            <Card className="rounded-[6px] border border-red-500/35 bg-white dark:bg-slate-900 shadow-card">
-              <CardContent className="p-5 space-y-3">
-                <div>
-                  <h3 className="font-mono font-bold text-xs uppercase tracking-wider text-red-600 dark:text-red-400">
-                    Danger Zone: Delete Organisation
-                  </h3>
-                  <p className="text-[11px] font-mono text-muted-foreground mt-1 leading-relaxed">
-                    Permanently deletes “{tenant.name}” and unlinks all members. This action cannot be reversed.
-                  </p>
-                </div>
-
-                {deleteError && (
-                  <div className="p-3 rounded-[4px] bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-mono flex items-center gap-2">
-                    <AlertCircle size={14} className="shrink-0" />
-                    <span>{deleteError}</span>
+            {/* Danger Zone: owners only, mirroring DELETE /api/organiser/tenant/[id] */}
+            {canDeleteOrg && (
+              <Card className="rounded-[6px] border border-red-500/35 bg-white dark:bg-slate-900 shadow-card">
+                <CardContent className="p-5 space-y-3">
+                  <div>
+                    <h3 className="font-mono font-bold text-xs uppercase tracking-wider text-red-600 dark:text-red-400">
+                      Danger Zone: Delete Organisation
+                    </h3>
+                    <p className="text-[11px] font-mono text-muted-foreground mt-1 leading-relaxed">
+                      Permanently deletes “{tenant.name}” and unlinks all members. This action cannot be reversed.
+                    </p>
                   </div>
-                )}
 
-                {!confirmDelete ? (
+                  {deleteError && (
+                    <div className="p-3 rounded-[4px] bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-mono flex items-center gap-2">
+                      <AlertCircle size={14} className="shrink-0" />
+                      <span>{deleteError}</span>
+                    </div>
+                  )}
+
+                  {!confirmDelete ? (
                   <Button
                     type="button"
                     variant="outline"
@@ -453,6 +490,7 @@ export default function OrganiserProfileEditPage() {
                 )}
               </CardContent>
             </Card>
+            )}
           </div>
 
           {/* Right Column: Live Organiser Public Brand Card Preview (lg:col-span-5) */}
@@ -467,67 +505,17 @@ export default function OrganiserProfileEditPage() {
                 </span>
               </div>
 
-              {/* Public Organiser Badge Card */}
-              <div className="rounded-[6px] border border-alpine-500/35 dark:border-alpine-400/35 bg-white dark:bg-slate-900 p-5 space-y-4 shadow-card">
-                <div className="flex items-start gap-3.5">
-                  <div className="w-14 h-14 rounded-[6px] bg-alpine-50/50 dark:bg-slate-900 border border-alpine-500/30 flex items-center justify-center overflow-hidden shrink-0">
-                    {avatarUrl ? (
-                      <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <Building2 size={26} className="text-alpine-500 opacity-60" />
-                    )}
-                  </div>
+              <OrganiserBrandPreview
+                name={name}
+                description={description}
+                email={email}
+                phone={phone}
+                avatarUrl={avatarUrl}
+                statusLabel={previewStatus.label}
+                statusTone={previewStatus.tone}
+              />
 
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center gap-1.5">
-                      <h3 className="font-sans font-bold text-base text-slate-900 dark:text-slate-100 truncate">
-                        {name.trim() || 'Organiser Name'}
-                      </h3>
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <span className="px-1.5 py-0.5 rounded-[2px] bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-[9px] font-mono font-bold uppercase flex items-center gap-1">
-                        <ShieldCheck size={11} /> VERIFIED ORGANISER
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {description.trim() ? (
-                  <p className="text-xs font-sans text-slate-600 dark:text-slate-400 leading-relaxed border-t border-alpine-500/15 pt-3">
-                    {description.trim()}
-                  </p>
-                ) : (
-                  <p className="text-xs font-mono text-muted-foreground italic border-t border-alpine-500/15 pt-3">
-                    No bio description provided yet.
-                  </p>
-                )}
-
-                <div className="pt-2 border-t border-alpine-500/15 space-y-1.5 text-xs font-mono text-slate-600 dark:text-slate-300">
-                  {email.trim() && (
-                    <div className="flex items-center gap-2">
-                      <Mail size={12} className="text-alpine-500 shrink-0" />
-                      <span className="truncate">{email.trim()}</span>
-                    </div>
-                  )}
-                  {phone.trim() && (
-                    <div className="flex items-center gap-2">
-                      <Phone size={12} className="text-alpine-500 shrink-0" />
-                      <span>{phone.trim()}</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Brand Guidelines Card */}
-              <div className="rounded-[6px] border border-alpine-500/25 dark:border-alpine-400/25 bg-alpine-50/40 dark:bg-slate-900 p-4 space-y-2 text-xs font-mono">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
-                  Brand Guidelines
-                </span>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Your organiser brand card is featured across all your event tickets, receipts, and discoverable event headers. Keep support details up to date so attendees can reach your team quickly.
-                </p>
-              </div>
+              <OrganiserBrandGuidelines />
             </div>
           </div>
         </div>
