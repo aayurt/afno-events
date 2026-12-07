@@ -50,6 +50,8 @@ type EventInfo = {
   id: number
   title: string
   startDatetime: string | null
+  soldElsewhere?: boolean
+  ticketLink?: string | null
 }
 
 export default function AttendeesPage() {
@@ -237,6 +239,30 @@ export default function AttendeesPage() {
       <OrganiserHeader title="Attendees" />
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
         {/* Top Navigation & Actions */}
+        {event.soldElsewhere && (
+          <div className="rounded-[6px] border border-alpine-500/35 bg-alpine-50/60 dark:bg-slate-900 p-3.5 flex items-start gap-2.5">
+            <ExternalLink size={15} className="text-alpine-600 mt-0.5 shrink-0" />
+            <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+              <span className="font-bold">Tickets for this event are sold elsewhere.</span> Orders,
+              passes and door scanning happen on the other site, so this roster stays empty.
+              {event.ticketLink && (
+                <>
+                  {' '}
+                  <a
+                    href={event.ticketLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-alpine-600 dark:text-alpine-300 underline underline-offset-2"
+                  >
+                    Open the ticket page
+                  </a>
+                  .
+                </>
+              )}
+            </p>
+          </div>
+        )}
+
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
             <Link

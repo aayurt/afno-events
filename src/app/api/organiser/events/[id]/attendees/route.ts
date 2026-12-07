@@ -82,7 +82,16 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   }
 
   return NextResponse.json({
-    event: { id: event.id, title: event.title, startDatetime: event.startDatetime },
+    event: {
+      id: event.id,
+      title: event.title,
+      startDatetime: event.startDatetime,
+      // Externally sold events have no roster here: buyers never touch our orders.
+      soldElsewhere:
+        (event as any).pricing?.type === 'external' ||
+        Boolean((event as any).pricing?.paymentExternalLink),
+      ticketLink: (event as any).pricing?.paymentExternalLink || null,
+    },
     summary,
     docs,
   })
