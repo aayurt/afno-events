@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { authClient } from '@/lib/auth/client'
 import { useTheme } from '@/providers/Theme'
+import { formatGBP } from '@/utilities/currency'
 import { OrganiserHeader } from '@/components/organiser/OrganiserHeader'
 import { TutorialDialog } from '@/components/organiser/TutorialDialog'
 
@@ -439,7 +440,7 @@ function TicketTiersModal({
                 </div>
                 <div className="text-right shrink-0">
                   <span className="font-mono font-bold text-xs text-alpine-600 dark:text-alpine-400">
-                    {tier.price === 0 ? 'FREE' : `₨${tier.price.toLocaleString()}`}
+                    {tier.price === 0 ? 'FREE' : formatGBP(tier.price)}
                   </span>
                 </div>
               </div>
@@ -606,7 +607,7 @@ export default function OrganiserDashboardPage() {
   const canViewTeam = can('view-team') || can('manage-team')
   const canAttendees = canManageEvents || can('scan')
   // The API reports whether this membership may see money; fall back to the
-  // permission list while metrics are still loading. Never render a fake ₨0.
+  // permission list while metrics are still loading. Never render a fake £0.
   const canViewRevenue =
     metrics?.canViewRevenue !== undefined ? Boolean(metrics.canViewRevenue) : can('manage-money')
 
@@ -694,8 +695,8 @@ export default function OrganiserDashboardPage() {
               label="Total Revenue"
               value={
                 metrics?.totalRevenue !== null && metrics?.totalRevenue !== undefined
-                  ? `₨${metrics.totalRevenue.toLocaleString()}`
-                  : '₨0'
+                  ? formatGBP(metrics.totalRevenue)
+                  : formatGBP(0)
               }
               sublabel="Confirmed settlements"
               icon={TrendingUp}

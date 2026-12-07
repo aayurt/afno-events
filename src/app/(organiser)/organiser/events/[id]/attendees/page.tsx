@@ -21,6 +21,7 @@ import {
   Users,
   XCircle,
 } from 'lucide-react'
+import { formatGBP } from '@/utilities/currency'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -373,7 +374,7 @@ export default function AttendeesPage() {
                 <Ticket size={14} className="text-alpine-500" />
               </div>
               <div className="text-2xl font-mono font-bold text-alpine-600 dark:text-alpine-400">
-                £{Number(summary.revenue || 0).toLocaleString('en-GB', { minimumFractionDigits: 2 })}
+                {formatGBP(summary.revenue, { decimals: 2 })}
               </div>
               <div className="text-[10px] font-mono text-muted-foreground">
                 Settled through Stripe
