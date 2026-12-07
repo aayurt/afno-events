@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Image from 'next/image'
 import { format } from 'date-fns'
 import { displayPriceRange } from '@/utilities/pricing'
+import { eventPriceLabel } from '@/utilities/pricing'
 import {
   Calendar,
   Ticket,
@@ -231,10 +232,7 @@ function EventCard({
   const coverUrl = getCoverImageUrl(event.coverImage)
   const venue = getVenueText(event)
   const ticketTiers = event.pricing?.ticketTypes || []
-  const priceDisplay =
-    event.pricing?.type === 'paid'
-      ? displayPriceRange(event.pricing?.ticketTypes, event.pricing?.priceRange)
-      : 'Free Admission'
+  const priceDisplay = eventPriceLabel(event.pricing)
 
   return (
     <article className="group relative flex flex-col overflow-hidden rounded-[6px] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-alpine-500/35 dark:border-alpine-400/35 shadow-card transition-all duration-200 hover:shadow-card-hover hover:-translate-y-0.5 hover:border-alpine-500 dark:hover:border-alpine-400">

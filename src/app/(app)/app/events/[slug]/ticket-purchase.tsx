@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader } from '@/components/ui/dialog'
 import { Loader2, Minus, Plus, ExternalLink, TicketCheck, Ban, Lock, User, AlertCircle, ArrowRight } from 'lucide-react'
 import { authClient } from '@/lib/auth/client'
 import { useScopedI18n } from '@/locales/client'
+import { ticketLinkHost } from '@/utilities/ticketLink'
 
 type TicketType = {
   name: string
@@ -108,6 +109,8 @@ export function TicketPurchase({
 
   const isFree = event.pricing?.type === 'free'
   const hasExternalLink = !!event.pricing?.paymentExternalLink
+  const externalHost = ticketLinkHost(event.pricing?.paymentExternalLink)
+  const externalPrice = event.pricing?.priceRange?.trim() || ''
 
   const total = ticketTypes.reduce((sum, tt) => {
     return sum + (quantities[tt.name] || 0) * tt.price
@@ -147,7 +150,10 @@ export function TicketPurchase({
       // External-link events sell tickets elsewhere (Eventbrite, Ticketmaster,
       // etc.) — send the user straight to that link instead of a Stripe order.
       if (hasExternalLink) {
-        window.location.href = event.pricing?.paymentExternalLink
+        // Open in a new tab so the buyer keeps the event page (and its details)
+        // open behind the third-party checkout.
+        window.open(event.pricing?.paymentExternalLink as string, '_blank', 'noopener,noreferrer')
+        setLoading(false)
         return
       }
 
@@ -258,7 +264,8 @@ export function TicketPurchase({
 
   // Booking paused by the organiser: no quantity steppers, no buy button.
   // (Server-side Orders hook enforces this too — this is the visible state.)
-  if (event.isBookable === false) {
+  // Third-party events ignore the pause flag: their CTA is a link, not a sale.
+  if (event.isBookable === false && !hasExternalLink) {
     return (
       <div className="space-y-4">
         <div className="rounded-[8px] border border-muted bg-white/70 dark:bg-slate-800/70 p-4 text-center space-y-3 shadow-xs">
@@ -296,18 +303,47 @@ export function TicketPurchase({
           </Button>
         </div>
       ) : hasExternalLink ? (
-        <Button
-          size="lg"
-          className="w-full rounded-[4px] bg-alpine-600 hover:bg-alpine-700 text-white font-mono text-xs uppercase tracking-wider shadow-sm"
-          onClick={handlePurchase}
-          disabled={loading}
-        >
-          {loading ? <Loader2 className="animate-spin" /> : (
-            <>
-              {t('getTickets')} <ExternalLink size={16} className="ml-2" />
-            </>
-          )}
-        </Button>
+        <div className="rounded-[8px] border border-alpine-500/30 bg-white/70 dark:bg-slate-800/70 p-4 space-y-3 shadow-xs">
+          <div className="flex items-start gap-3">
+            <div className="mx-auto w-10 h-10 rounded-full bg-alpine-500/10 flex items-center justify-center shrink-0">
+              <ExternalLink size={18} className="text-alpine-600" />
+            </div>
+            <div className="min-w-0">
+              <p className="font-bold text-sm">Tickets are sold elsewhere</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {externalHost
+                  ? `This organiser sells tickets through ${externalHost}. You will finish checkout there and get your tickets from them.`
+                  : 'This organiser sells tickets through another site. You will finish checkout there.'}
+              </p>
+              {externalPrice && (
+                <p className="text-xs font-mono mt-2 text-alpine-600 dark:text-alpine-400">
+                  {externalPrice}
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* A real anchor, not a scripted redirect: the buyer can see where they
+              are going, middle-click it, and popup blockers leave it alone. */}
+          <Button
+            asChild
+            size="lg"
+            className="w-full rounded-[4px] bg-alpine-600 hover:bg-alpine-700 text-white font-mono text-xs uppercase tracking-wider shadow-sm"
+          >
+            <a
+              href={event.pricing?.paymentExternalLink as string}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Get tickets{externalHost ? ` on ${externalHost}` : ''}
+              <ExternalLink size={16} className="ml-2" />
+            </a>
+          </Button>
+
+          <p className="text-[11px] text-muted-foreground text-center">
+            Afno Events does not process these payments or issue these passes.
+          </p>
+        </div>
       ) : ticketTypes.length > 0 ? (
         <>
           {event.limitOneOrderPerAccount && !allSoldOut && (

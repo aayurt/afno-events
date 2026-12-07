@@ -12,6 +12,7 @@ import {
   tenantIdsFor,
 } from '@/access/tenancy'
 import { displayPriceRange } from '@/utilities/pricing'
+import { parseTicketLink } from '@/utilities/ticketLink'
 import { sendEventApprovalEmails } from '@/emails'
 
 /**
@@ -57,7 +58,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Select an organisation for this event' }, { status: 400 })
   }
 
+  const isExternal = body.pricing?.type === 'external'
   const isPaid = body.pricing?.type === 'paid'
+
+  // Third-party sales: the link is the product, so it must be a real http(s) URL.
+  let externalUrl: string | null = null
+  if (isExternal) {
+    const parsed = parseTicketLink(body.pricing?.paymentExternalLink)
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 })
+    }
+    externalUrl = parsed.url
+  }
+
   let ticketTypes = isPaid ? body.pricing?.ticketTypes || [] : []
 
   // Preserve the free tier's limits submitted by the form (same fix as PATCH).
@@ -66,7 +79,10 @@ export async function POST(req: NextRequest) {
     return Number.isInteger(n) && (n as number) > 0 ? (n as number) : null
   }
 
-  if (!isPaid) {
+  if (isExternal) {
+    // No in-platform tiers: nothing is sold here.
+    ticketTypes = []
+  } else if (!isPaid) {
     const free = (body.pricing?.ticketTypes || [])[0] as any
     ticketTypes = [
       {
@@ -116,9 +132,14 @@ export async function POST(req: NextRequest) {
         : undefined,
       tags: Array.isArray(body.tags) ? body.tags : [],
       pricing: {
-        type: isPaid ? 'paid' : 'free',
-        priceRange: isPaid ? displayPriceRange(ticketTypes, body.pricing?.priceRange) : 'Free',
+        type: isExternal ? 'external' : isPaid ? 'paid' : 'free',
+        priceRange: isPaid
+          ? displayPriceRange(ticketTypes, body.pricing?.priceRange)
+          : isExternal
+            ? (body.pricing?.priceRange || '').trim() || 'Tickets available'
+            : 'Free',
         ticketTypes,
+        paymentExternalLink: externalUrl,
       },
       enabled: finalEnabled,
       isBookable: body.isBookable !== undefined ? !!body.isBookable : true,

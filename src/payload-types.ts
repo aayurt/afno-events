@@ -600,10 +600,10 @@ export interface Event {
     | null;
   pricing?: {
     /**
-     * Used for external link redirection for payment
+     * Third-party ticket link (Eventbrite, Fatsoma, bank transfer page…). When set, the event page sends buyers here instead of selling in-platform.
      */
     paymentExternalLink?: string | null;
-    type?: ('free' | 'paid') | null;
+    type?: ('free' | 'paid' | 'external') | null;
     /**
      * Display price (e.g., "£5.00 - £15.00" or "Free")
      */

@@ -4,13 +4,14 @@ import { useEffect, useState, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { firstScheduleIssue } from '@/utilities/eventSchedule'
 import { TAG_OPTIONS } from '@/config/tags'
+import { parseTicketLink } from '@/utilities/ticketLink'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent } from '@/components/ui/card'
 import { VenueMapPicker, VenueLocation } from './VenueMapPicker'
-import { displayPriceRange } from '@/utilities/pricing'
+import { displayPriceRange, isDerivedPriceRange } from '@/utilities/pricing'
 import {
   AlertCircle,
   Calendar,
@@ -59,8 +60,9 @@ export type EventFormData = {
   } | null
   tags?: string[]
   pricing?: {
-    type?: 'free' | 'paid' | null
+    type?: 'free' | 'paid' | 'external' | null
     priceRange?: string | null
+    paymentExternalLink?: string | null
     ticketTypes?: TicketTier[] | null
   } | null
   enabled?: boolean
@@ -168,8 +170,23 @@ export function EventForm({
   })
 
   const [selectedTags, setSelectedTags] = useState<string[]>(initial?.tags || [])
-  const [pricingType, setPricingType] = useState<'free' | 'paid'>(initial?.pricing?.type || 'free')
-  const [priceRange, setPriceRange] = useState(initial?.pricing?.priceRange || '')
+  const [pricingType, setPricingType] = useState<'free' | 'paid' | 'external'>(
+    (initial?.pricing?.type as 'free' | 'paid' | 'external') || 'free',
+  )
+  // Only a label the organiser typed belongs in the input. A paid event whose
+  // stored range is just our derived "From £X" sentence starts empty, so the
+  // price keeps following the tiers after they edit them.
+  const [priceRange, setPriceRange] = useState(() => {
+    const stored = initial?.pricing?.priceRange || ''
+    if (
+      initial?.pricing?.type === 'paid' &&
+      isDerivedPriceRange(stored, initial?.pricing?.ticketTypes)
+    ) {
+      return ''
+    }
+    return stored
+  })
+  const [ticketLink, setTicketLink] = useState(initial?.pricing?.paymentExternalLink || '')
 
   const initialFreeTier = initial?.pricing?.ticketTypes?.[0] as any
   const [freeMaxPerOrder, setFreeMaxPerOrder] = useState<number | null>(
@@ -405,6 +422,18 @@ export function EventForm({
     setIsSubmitting(true)
     setError(null)
 
+    // Tickets sold elsewhere: the link is the product, so it has to be real.
+    let externalUrl = ''
+    if (pricingType === 'external') {
+      const parsed = parseTicketLink(ticketLink)
+      if (!parsed.ok) {
+        setError(parsed.error)
+        setIsSubmitting(false)
+        return
+      }
+      externalUrl = parsed.url
+    }
+
     const ticketTypes =
       pricingType === 'paid'
         ? ticketRows.map((r) => ({
@@ -462,8 +491,16 @@ export function EventForm({
       tags: selectedTags,
       pricing: {
         type: pricingType,
-        priceRange: pricingType === 'paid' ? displayPriceRange(ticketRows, priceRange) : 'Free',
-        ticketTypes,
+        priceRange:
+          pricingType === 'paid'
+            ? displayPriceRange(ticketRows, priceRange)
+            : pricingType === 'external'
+              ? priceRange.trim() || 'Tickets available'
+              : 'Free',
+        ticketTypes: pricingType === 'external' ? [] : ticketTypes,
+        // Cleared for in-platform sales so a switched-back event cannot keep
+        // sending buyers to an old external page.
+        paymentExternalLink: pricingType === 'external' ? externalUrl : null,
       },
       enabled: finalEnabled,
       isBookable: finalBookable,
@@ -484,13 +521,10 @@ export function EventForm({
   // Live Buyer Preview Calculations
   const computedPriceRange = useMemo(() => {
     if (pricingType === 'free') return 'FREE ADMISSION'
-    if (priceRange.trim()) return priceRange
-    const validPrices = ticketRows.map((r) => Number(r.price) || 0)
-    if (validPrices.length === 0) return '£0.00'
-    const min = Math.min(...validPrices)
-    const max = Math.max(...validPrices)
-    if (min === max) return `£${min.toFixed(2)}`
-    return `£${min.toFixed(2)} – £${max.toFixed(2)}`
+    if (pricingType === 'external') return priceRange.trim() || 'TICKETS AVAILABLE'
+    // Paid events preview exactly what gets saved: the organiser's own label
+    // when they typed one, otherwise the "From £X" sentence the cards use.
+    return displayPriceRange(ticketRows, priceRange).toUpperCase()
   }, [pricingType, priceRange, ticketRows])
 
   const formatPreviewDate = (localIso?: string, tz?: string) => {
@@ -868,9 +902,69 @@ export function EventForm({
                 >
                   PAID TICKETS (STRIPE)
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setPricingType('external')}
+                  className={`flex-1 px-4 py-2 rounded-[4px] text-xs font-mono font-bold transition-all border text-center ${
+                    pricingType === 'external'
+                      ? 'bg-alpine-600 text-white border-alpine-600 shadow-xs'
+                      : 'bg-alpine-50/40 dark:bg-slate-900 text-muted-foreground border-alpine-500/25 hover:border-alpine-500'
+                  }`}
+                >
+                  THIRD-PARTY TICKET
+                </button>
               </div>
 
-              {pricingType === 'paid' ? (
+              {pricingType === 'external' ? (
+                <div className="space-y-4 pt-1">
+                  <div className="rounded-[4px] border border-alpine-500/30 bg-alpine-50/40 dark:bg-slate-900/60 p-3">
+                    <p className="text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                      Tickets are sold somewhere else — Eventbrite, Fatsoma, a bank-transfer page.
+                      Buyers go straight to your link, so no orders, QR passes, door scanning or
+                      revenue tracking happen on Afno for this event.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="ticketLink"
+                      className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                    >
+                      Ticket link <span className="text-destructive">*</span>
+                    </Label>
+                    <Input
+                      id="ticketLink"
+                      value={ticketLink}
+                      onChange={(e) => setTicketLink(e.target.value)}
+                      placeholder="https://www.eventbrite.co.uk/e/your-event-tickets-123"
+                      className="h-9 rounded-[4px] border-alpine-500/30 text-xs font-mono w-full focus:border-alpine-500"
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Where the “Get tickets” button on your event page will send people.
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label
+                      htmlFor="externalPriceRange"
+                      className="text-xs font-mono font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300"
+                    >
+                      Price shown on the page
+                    </Label>
+                    <Input
+                      id="externalPriceRange"
+                      value={priceRange}
+                      onChange={(e) => setPriceRange(e.target.value)}
+                      placeholder="e.g. From £15 — or Free"
+                      className="h-9 rounded-[4px] border-alpine-500/30 text-xs font-mono w-full focus:border-alpine-500"
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Optional. We cannot see the prices on the other site, so this is just the
+                      label buyers see.
+                    </p>
+                  </div>
+                </div>
+              ) : pricingType === 'paid' ? (
                 <div className="space-y-4 pt-1">
                   <div className="space-y-1.5">
                     <Label

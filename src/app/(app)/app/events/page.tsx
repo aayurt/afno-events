@@ -21,6 +21,7 @@ import { getCardImageUrl } from '@/utilities/getCardImageUrl'
 import { formatEventDate } from '@/utilities/formatEventDate'
 import { cn } from '@/utilities/ui'
 import { displayPriceRange } from '@/utilities/pricing'
+import { eventPriceLabel } from '@/utilities/pricing'
 import { FavoriteButton } from './[slug]/favorite-button'
 import { EventSearchBar } from './search-bar'
 import { getEventStatus } from '@/components/events/event-status'
@@ -167,8 +168,8 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
             const priceText = isPast
               ? 'Concluded'
               : isFree
-              ? t('free')
-              : displayPriceRange(event.pricing?.ticketTypes, event.pricing?.priceRange) || t('paid')
+                ? t('free')
+                : eventPriceLabel(event.pricing) || t('paid')
 
             const stockClass = isPast
               ? 'text-slate-400 dark:text-slate-500 font-mono text-xs uppercase'

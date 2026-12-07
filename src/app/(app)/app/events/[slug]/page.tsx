@@ -21,7 +21,8 @@ import { getScopedI18n } from '@/locales/server'
 import { getCardImageUrl } from '@/utilities/getCardImageUrl'
 import { getEventTierAvailability } from '@/utilities/ticketAvailability'
 import { formatEventDateLong, formatEventTime } from '@/utilities/formatEventDate'
-import { displayPriceRange } from '@/utilities/pricing'
+import { eventPriceLabel, isExternalPricing } from '@/utilities/pricing'
+import { ticketLinkHost } from '@/utilities/ticketLink'
 
 type Args = {
   params: Promise<{ slug: string }>
@@ -61,10 +62,9 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
   // Prefer the real ticket tiers over the stored display string: an event whose
   // price was never entered keeps a placeholder like "Coming soon!" in
   // `priceRange`, which must not be shown once the paid tiers are known.
-  const priceLabel =
-    e.pricing?.type === 'paid'
-      ? displayPriceRange(e.pricing?.ticketTypes as any, e.pricing?.priceRange)
-      : t('free')
+  const priceLabel = eventPriceLabel(e.pricing as any) === 'Free' ? t('free') : eventPriceLabel(e.pricing as any)
+  const soldElsewhere = isExternalPricing(e.pricing as any)
+  const soldElsewhereHost = ticketLinkHost(e.pricing?.paymentExternalLink)
 
   const start = e.startDatetime ? new Date(e.startDatetime) : null
   const eventStatus = getEventStatus(e.startDatetime, e.endDatetime)
@@ -270,7 +270,13 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
                     {priceLabel}
                   </div>
                   <div className="text-xs text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
-                    {e.isBookable !== false ? 'Booking Open' : 'Announcement'}
+                    {soldElsewhere
+                      ? soldElsewhereHost
+                        ? `Tickets on ${soldElsewhereHost}`
+                        : 'Tickets sold elsewhere'
+                      : e.isBookable !== false
+                        ? 'Booking Open'
+                        : 'Announcement'}
                   </div>
                 </div>
               </div>

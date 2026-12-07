@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { getCardImageUrl } from '@/utilities/getCardImageUrl'
 import { displayPriceRange } from '@/utilities/pricing'
+import { eventPriceLabel } from '@/utilities/pricing'
 
 interface EventItem {
   id: string | number
@@ -357,7 +358,7 @@ export function Afno3DCalendar({ events }: Afno3DCalendarProps) {
                       <div className="flex items-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                         <span className="text-[7px] sm:text-[9px] font-mono font-bold uppercase text-alpine-300 drop-shadow-sm">
-                          {primaryEvent.pricing?.type === 'paid' ? 'Tickets' : 'Free'}
+                          {primaryEvent.pricing?.type === 'free' ? 'Free' : 'Tickets'}
                         </span>
                       </div>
                     </div>
@@ -391,10 +392,7 @@ export function Afno3DCalendar({ events }: Afno3DCalendarProps) {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {selectedDayEvents.events.map((ev) => {
                   const cover = getCardImageUrl(ev.coverImage)
-                  const price =
-                    ev.pricing?.type === 'paid'
-                      ? displayPriceRange(ev.pricing?.ticketTypes, ev.pricing?.priceRange)
-                      : 'Free Entry'
+                  const price = eventPriceLabel(ev.pricing)
 
                   return (
                     <Link

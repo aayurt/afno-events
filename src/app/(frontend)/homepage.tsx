@@ -7,6 +7,7 @@ import { getPayload } from 'payload'
 import Link from 'next/link'
 import { getCardImageUrl } from '@/utilities/getCardImageUrl'
 import { displayPriceRange } from '@/utilities/pricing'
+import { eventPriceLabel } from '@/utilities/pricing'
 import { APP_STORE_URL } from '@/utilities/constants'
 import { NewsletterSection } from '@/components/NewsletterSection'
 import { Afno3DPass } from './afno-3d-pass'
@@ -276,9 +277,7 @@ export default async function HomePage() {
                     <span className="text-xs font-mono font-bold text-gray-200 drop-shadow-sm">
                       {expired 
                         ? 'Expired' 
-                        : event.pricing?.type === 'paid' 
-                          ? displayPriceRange(event.pricing?.ticketTypes, event.pricing?.priceRange)
-                          : 'Free'}
+                        : eventPriceLabel(event.pricing)}
                     </span>
 
                     {bookable && (

@@ -526,7 +526,13 @@ export const Events: CollectionConfig = {
           name: 'paymentExternalLink',
           type: 'text',
           admin: {
-            description: 'Used for external link redirection for payment',
+            description:
+              'Third-party ticket link (Eventbrite, Fatsoma, bank transfer page…). When set, the event page sends buyers here instead of selling in-platform.',
+          },
+          validate: (value: string | null | undefined) => {
+            if (!value) return true
+            if (/^https?:\/\/\S+$/i.test(value.trim())) return true
+            return 'Enter a full link starting with http:// or https://'
           },
         },
         {
@@ -536,6 +542,7 @@ export const Events: CollectionConfig = {
           options: [
             { label: 'Free', value: 'free' },
             { label: 'Paid', value: 'paid' },
+            { label: 'Third-party link (sold elsewhere)', value: 'external' },
           ],
         },
         {

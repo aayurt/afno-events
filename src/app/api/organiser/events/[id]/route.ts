@@ -9,6 +9,7 @@ import {
   tenantIdsFor,
 } from '@/access/tenancy'
 import { displayPriceRange } from '@/utilities/pricing'
+import { parseTicketLink } from '@/utilities/ticketLink'
 import { organiserSaveStatus } from '@/utilities/reviewState'
 import { sendEventApprovalEmails } from '@/emails'
 
@@ -65,7 +66,18 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const body = await req.json().catch(() => null)
   if (!body) return NextResponse.json({ error: 'Body required' }, { status: 400 })
 
+  const isExternal = body.pricing?.type === 'external'
   const isPaid = body.pricing?.type === 'paid'
+
+  let externalUrl: string | null = null
+  if (isExternal) {
+    const parsed = parseTicketLink(body.pricing?.paymentExternalLink)
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.error }, { status: 400 })
+    }
+    externalUrl = parsed.url
+  }
+
   let ticketTypes = isPaid ? body.pricing?.ticketTypes || [] : []
 
   // Free events carry a single tier, but the organiser's limits must survive:
@@ -76,7 +88,9 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     return Number.isInteger(n) && (n as number) > 0 ? (n as number) : null
   }
 
-  if (!isPaid) {
+  if (isExternal) {
+    ticketTypes = []
+  } else if (!isPaid) {
     const free = (body.pricing?.ticketTypes || [])[0] as any
     ticketTypes = [
       {
@@ -170,9 +184,14 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   // falling through to a default free admission tier.
   if (body.pricing !== undefined) {
     updateData.pricing = {
-      type: isPaid ? 'paid' : 'free',
-      priceRange: isPaid ? displayPriceRange(ticketTypes, body.pricing?.priceRange) : 'Free',
+      type: isExternal ? 'external' : isPaid ? 'paid' : 'free',
+      priceRange: isPaid
+        ? displayPriceRange(ticketTypes, body.pricing?.priceRange)
+        : isExternal
+          ? (body.pricing?.priceRange || '').trim() || 'Tickets available'
+          : 'Free',
       ticketTypes,
+      paymentExternalLink: externalUrl,
     }
   }
 

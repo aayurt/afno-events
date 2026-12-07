@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { getScopedI18n } from '@/locales/server'
 import { displayPriceRange } from '@/utilities/pricing'
+import { eventPriceLabel } from '@/utilities/pricing'
 import { getCardImageUrl } from '@/utilities/getCardImageUrl'
 import { OrganiserAvatar } from '@/components/ui/organiser-avatar'
 import { formatEventDate } from '@/utilities/formatEventDate'
@@ -170,9 +171,9 @@ export default async function OrganiserPage({ params: paramsPromise, searchParam
                         <Calendar size={36} className="opacity-20" />
                       </div>
                     )}
-                    {event.pricing?.type === 'paid' && (
+                    {event.pricing?.type !== 'free' && (
                       <div className="absolute top-3 right-3 font-mono text-[11px] font-medium px-2 py-0.5 rounded border border-border/60 bg-background/85 backdrop-blur-sm text-foreground">
-                        {event.pricing?.type === 'paid' ? displayPriceRange(event.pricing?.ticketTypes as any, event.pricing?.priceRange) : t('paid')}
+                        {eventPriceLabel(event.pricing as any) || t('paid')}
                       </div>
                     )}
                     {event.pricing?.type === 'free' && (

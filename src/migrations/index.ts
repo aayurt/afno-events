@@ -8,6 +8,7 @@ import * as migration_20261003_ticket_total_stock from './20261003_ticket_total_
 import * as migration_20261003_event_order_limits from './20261003_event_order_limits';
 import * as migration_20261204_tenant_roles from './20261204_tenant_roles';
 import * as migration_20261204_moderator_role from './20261204_moderator_role';
+import * as migration_20261207_external_tickets from './20261207_external_tickets';
 
 export const migrations = [
   {
@@ -59,5 +60,10 @@ export const migrations = [
     up: migration_20261204_moderator_role.up,
     down: migration_20261204_moderator_role.down,
     name: '20261204_moderator_role'
+  },
+  {
+    up: migration_20261207_external_tickets.up,
+    down: migration_20261207_external_tickets.down,
+    name: '20261207_external_tickets',
   },
 ];

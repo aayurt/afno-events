@@ -144,6 +144,15 @@ export const Orders: CollectionConfig = {
           if ((eventDoc as any)?.isBookable === false) {
             throw new Error('Booking is paused for this event.')
           }
+          // Tickets sold through a third-party link are not ours to issue: the
+          // buyer pays on another site, so an order here would be a phantom
+          // booking with no money behind it.
+          if (
+            (eventDoc as any)?.pricing?.type === 'external' ||
+            (eventDoc as any)?.pricing?.paymentExternalLink
+          ) {
+            throw new Error('Tickets for this event are sold through the organiser’s external link.')
+          }
           const violation = validateOrderStock(tiers, items, soldByTier, singleTicket)
           if (violation) throw new Error(violation)
         }
