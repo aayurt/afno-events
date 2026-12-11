@@ -159,6 +159,18 @@
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
+  /* Event poster: a soft halo in the theme colour plus a deeper shadow, so
+     the artwork reads as a framed print at every screen size. */
+  .poster-glow {
+    filter: drop-shadow(0 0 22px color-mix(in oklab, var(--primary) 40%, transparent))
+      drop-shadow(0 14px 22px rgba(0, 0, 0, 0.28));
+  }
+
+  [data-theme="dark"] .poster-glow {
+    filter: drop-shadow(0 0 26px color-mix(in oklab, var(--primary) 55%, transparent))
+      drop-shadow(0 16px 26px rgba(0, 0, 0, 0.5));
+  }
+
   /* Focus ring */
   .focus-ring {
     @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;

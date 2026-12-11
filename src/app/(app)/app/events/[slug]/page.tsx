@@ -122,7 +122,7 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      <div className="relative h-[420px] md:h-[560px] lg:h-[640px] bg-muted overflow-hidden">
+      <div className="relative h-[70svh] min-h-[360px] max-h-[560px] md:h-[620px] lg:h-[660px] md:max-h-[80svh] bg-muted overflow-hidden">
         {getCardImageUrl(e.coverImage) ? (
           <>
             {/* Ambient backdrop: the artwork itself, blurred and overscaled, so the band is never empty
@@ -131,34 +131,27 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
               src={getCardImageUrl(e.coverImage)!}
               alt=""
               aria-hidden="true"
-              className="absolute inset-0 w-full h-full object-cover scale-125 blur-3xl saturate-150 opacity-80"
+              className="absolute inset-0 w-full h-full object-cover scale-125 blur-3xl saturate-125 opacity-40"
             />
-            <div className="absolute inset-0 bg-background/30" />
+            <div className="absolute inset-0 bg-background/20" />
 
-            {/* Phones: poster fills the band (its own aspect is close to a phone screen). */}
+            {/* The whole poster, scaled to the band on every screen size. The bottom
+                padding on md+ keeps it clear of the fade where the content overlaps. */}
             <EventCoverImage
               src={getCardImageUrl(e.coverImage)!}
               alt={e.title}
-              className="absolute inset-0 w-full h-full md:hidden block"
-              imgClassName="w-full h-full object-cover"
+              className="absolute inset-0 px-4 pt-16 pb-4 md:px-6 md:pt-6 md:pb-32"
+              imgClassName="poster-glow group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background"
             />
-
-            {/* Tablet and up: show the whole poster, sized to the band, floating over the ambient wash. */}
-            <div className="hidden md:flex absolute inset-x-0 top-4 bottom-36 items-center justify-center px-4">
-              <EventCoverImage
-                src={getCardImageUrl(e.coverImage)!}
-                alt={e.title}
-                className="h-full block"
-                imgClassName="h-full w-auto max-w-[94%] object-contain rounded-2xl shadow-2xl ring-1 ring-border/40"
-              />
-            </div>
           </>
         ) : (
           <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
             <Calendar size={80} className="opacity-20" />
           </div>
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/30 to-transparent md:from-background/90 md:via-background/5" />
+        {/* Fade only the bottom edge into the page on desktop, where the content overlaps.
+            On phones the poster fills the band, so it stays clear and clickable. */}
+        <div className="hidden md:block pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-background to-transparent" />
         {eventStatus && (
           <div className="absolute top-6 left-6 z-10">
             <span className={`text-xs font-semibold px-3 py-1 rounded-full backdrop-blur-sm ${
@@ -177,7 +170,7 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
         </div>
       </div>
 
-      <div className="container -mt-32 relative z-10 pb-28 lg:pb-12">
+      <div className="container relative z-10 pb-28 lg:pb-12 md:-mt-32">
         {/* Mobile sticky buy bar */}
         <div className="lg:hidden fixed bottom-16 inset-x-0 z-40 border-t border-alpine-500/30 bg-background/95 backdrop-blur px-4 py-3 flex items-center gap-3 shadow-lg">
           <div className="flex-1 min-w-0">
