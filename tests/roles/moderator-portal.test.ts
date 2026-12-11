@@ -63,6 +63,9 @@ describe('moderator portal capabilities', () => {
       'manage-profile',
       'manage-team',
       'delete-organisation',
+      // A moderator may clear their own drafts through the events route (which
+      // refuses live events), but never holds the portal's delete capability.
+      'delete-event',
       'scan',
     ]
     for (const permission of forbidden) {
@@ -80,6 +83,7 @@ describe('moderator portal capabilities', () => {
       'manage-money',
       'manage-profile',
       'view-team',
+      'delete-event',
       'manage-team',
       'delete-organisation',
       'scan',

@@ -93,7 +93,10 @@ export function OrganiserHeader({
     .join('')
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-alpine-500/25 dark:border-alpine-400/25 bg-white dark:bg-slate-950 backdrop-blur-md transition-colors duration-150">
+    // Layering: the header sits at 1001 so it clears page content, and every
+    // overlay in the portal (dialogs, the tutorial, the tiers sheet) must stack
+    // at 1100 or higher to cover it.
+    <header className="sticky top-0 z-[1001] w-full border-b border-alpine-500/25 dark:border-alpine-400/25 bg-white dark:bg-slate-950 backdrop-blur-md transition-colors duration-150">
       <div className="container mx-auto px-4 md:px-6 h-14 flex items-center justify-between gap-3">
         {/* Brand & Identity */}
         <div className="flex items-center gap-3 shrink-0">

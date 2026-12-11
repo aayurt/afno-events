@@ -26,12 +26,14 @@ import {
   ShieldAlert,
   AlertCircle,
   GraduationCap,
+  Trash2,
 } from 'lucide-react'
 import { authClient } from '@/lib/auth/client'
 import { useTheme } from '@/providers/Theme'
 import { formatGBP } from '@/utilities/currency'
 import { OrganiserHeader } from '@/components/organiser/OrganiserHeader'
 import { TutorialDialog } from '@/components/organiser/TutorialDialog'
+import { DeleteEventDialog } from '@/components/organiser/DeleteEventDialog'
 
 /* ---------------------------------------------------------
  * 8848 UI Base Components
@@ -210,12 +212,16 @@ function EventCard({
   event,
   canManage,
   canAttendees,
+  canDelete,
   onInspectTiers,
+  onDelete,
 }: {
   event: any
   canManage: boolean
   canAttendees: boolean
+  canDelete: boolean
   onInspectTiers: (event: any) => void
+  onDelete: (event: any) => void
 }) {
   const rawStart = event.startDatetime || event.startDate || event.start_date
   const rawEnd = event.endDatetime || event.endDate || event.end_date
@@ -328,6 +334,17 @@ function EventCard({
                 <Link href={`/organiser/events/${event.id}/edit`}>Edit</Link>
               </Button>
             )}
+            {canDelete && (
+              <button
+                type="button"
+                onClick={() => onDelete(event)}
+                title="Delete event"
+                aria-label={`Delete ${event.title || 'this event'}`}
+                className="h-7 w-7 inline-flex items-center justify-center rounded-[4px] border border-transparent text-slate-400 dark:text-slate-500 hover:text-rose-600 hover:border-rose-500/35 hover:bg-rose-500/10 transition-colors shrink-0"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -393,7 +410,7 @@ function TicketTiersModal({
   const tiers = event.pricing?.ticketTypes || []
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
+    <div className="fixed inset-0 z-[1100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
       <div
         className="fixed inset-0"
         onClick={onClose}
@@ -487,6 +504,7 @@ export default function OrganiserDashboardPage() {
   const [sortBy, setSortBy] = useState(searchParams.get('sort') || '-createdAt')
 
   const [selectedEventForTiers, setSelectedEventForTiers] = useState<any | null>(null)
+  const [eventToDelete, setEventToDelete] = useState<any | null>(null)
 
   // Load Organiser Profile / Tenant Data
   const loadMe = useCallback(async () => {
@@ -604,6 +622,9 @@ export default function OrganiserDashboardPage() {
   const canManageEvents = can('manage-events')
   const canViewTeam = can('view-team') || can('manage-team')
   const canAttendees = canManageEvents || can('scan')
+  // Destroying an event is narrower than editing one: an owner or admin only.
+  // Moderators never get the capability, and the API enforces the same rule.
+  const canDeleteEvents = can('delete-event')
   // The API reports whether this membership may see money; fall back to the
   // permission list while metrics are still loading. Never render a fake £0.
   const canViewRevenue =
@@ -795,7 +816,9 @@ export default function OrganiserDashboardPage() {
                   event={event}
                   canManage={canManageEvents}
                   canAttendees={canAttendees}
+                  canDelete={canDeleteEvents}
                   onInspectTiers={setSelectedEventForTiers}
+                  onDelete={setEventToDelete}
                 />
               ))}
             </div>
@@ -822,6 +845,18 @@ export default function OrganiserDashboardPage() {
       <TicketTiersModal
         event={selectedEventForTiers}
         onClose={() => setSelectedEventForTiers(null)}
+      />
+
+      <DeleteEventDialog
+        event={eventToDelete}
+        onClose={() => setEventToDelete(null)}
+        onDeleted={() => {
+          // The card is gone from the server now: re-read the page and the counts
+          // rather than splicing it out, so pagination stays truthful.
+          setEventToDelete(null)
+          loadEvents(1, false)
+          loadMetrics()
+        }}
       />
 
       <TutorialDialog

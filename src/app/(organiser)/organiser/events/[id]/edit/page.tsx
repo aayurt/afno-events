@@ -3,11 +3,12 @@
 import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, ArrowUpRight, ExternalLink, Loader2, Users } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, ExternalLink, Loader2, Trash2, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EventForm, EventFormData } from '@/components/organiser/EventForm'
 import { OrganiserHeader } from '@/components/organiser/OrganiserHeader'
+import { DeleteEventDialog } from '@/components/organiser/DeleteEventDialog'
 
 export default function EditEventPage() {
   const params = useParams()
@@ -22,6 +23,9 @@ export default function EditEventPage() {
   const [approvalStatus, setApprovalStatus] = useState<string>('draft')
   const [resubmitting, setResubmitting] = useState(false)
   const [resubmitError, setResubmitError] = useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [myTenants, setMyTenants] = useState<any[]>([])
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
 
   useEffect(() => {
     fetch('/api/organiser/me', { credentials: 'include' })
@@ -30,6 +34,8 @@ export default function EditEventPage() {
         // Moderators author drafts only, whatever the organisation's status is.
         const moderatorMode = data?.user?.role === 'moderator'
         setIsModeratorMode(moderatorMode)
+        setIsPlatformAdmin(Boolean(data?.user?.isPlatformAdmin))
+        setMyTenants(Array.isArray(data?.tenants) ? data.tenants : [])
         if (data?.tenants && Array.isArray(data.tenants)) {
           const verified = data.tenants.some((t: any) => t.verified || t.status === 'verified')
           setIsTenantVerified(moderatorMode ? false : Boolean(verified))
@@ -128,6 +134,21 @@ export default function EditEventPage() {
       setResubmitting(false)
     }
   }
+
+  // Who may destroy this event: the capability is per-organisation, so match on
+  // the event's own tenant rather than assuming it is the first membership.
+  // Moderators never hold it (their permission set has no delete-event), which
+  // keeps this page in step with the dashboard's trash button.
+  const eventTenantId =
+    eventData?.tenant && typeof eventData.tenant === 'object'
+      ? (eventData.tenant as any).id
+      : eventData?.tenant
+  const eventTenant =
+    myTenants.find((t: any) => Number(t.id) === Number(eventTenantId)) ?? myTenants[0]
+  const eventPermissions: string[] = Array.isArray(eventTenant?.permissions)
+    ? eventTenant.permissions
+    : []
+  const canDelete = isPlatformAdmin || eventPermissions.includes('delete-event')
 
   if (loading) {
     return (
@@ -304,7 +325,39 @@ export default function EditEventPage() {
             }
           />
         )}
+
+        {/* Danger Zone: owner/admin only, mirroring DELETE /api/organiser/events/[id].
+            Hidden for a moderator looking at a live event, since the API refuses
+            that delete outright. */}
+        {canDelete && (
+          <div className="rounded-[6px] border border-red-500/35 bg-white dark:bg-slate-900 p-5 space-y-3 shadow-card">
+            <div>
+              <h3 className="font-mono font-bold text-xs uppercase tracking-wider text-red-600 dark:text-red-400">
+                Danger Zone: Delete Event
+              </h3>
+              <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                Permanently deletes “{eventData.title}” and its guest list. This action cannot be
+                reversed. Events with tickets sold cannot be deleted — switch them to a draft
+                instead.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmDelete(true)}
+              className="h-8 px-3 rounded-[4px] font-mono text-xs text-red-600 dark:text-red-400 border-red-500/35 hover:bg-red-500/10 hover:text-red-600"
+            >
+              <Trash2 size={13} className="mr-1.5" /> Delete Event…
+            </Button>
+          </div>
+        )}
       </div>
+
+      <DeleteEventDialog
+        event={confirmDelete ? { id: String(id), title: eventData.title } : null}
+        onClose={() => setConfirmDelete(false)}
+        onDeleted={() => router.push('/organiser/dashboard')}
+      />
     </>
   )
 }

@@ -83,12 +83,21 @@ export async function checkoutSessionCompleted({ event, payload, req }: WebhookA
       req,
     })
   } else if (orderId) {
+    // Keep the PaymentIntent (not only the session ID) so refunds can be
+    // issued for Checkout Session sales, from the organiser button and the
+    // Stripe dashboard alike (charge.refunded matches on it too).
+    const paymentIntentId =
+      typeof session.payment_intent === 'string'
+        ? session.payment_intent
+        : session.payment_intent?.id
+
     await payload.update({
       collection: 'orders',
       id: orderId,
       data: {
         status: 'paid',
         stripeCheckoutSessionID: session.id,
+        ...(paymentIntentId ? { stripePaymentIntentID: paymentIntentId } : {}),
       },
       req,
     })

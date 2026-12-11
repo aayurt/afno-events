@@ -51,6 +51,7 @@ async function createPendingOrder(totalAmount: number, items: any[]) {
     data: {
       email: `buyer-${Date.now()}-${Math.random()}@test.com`,
       password: 'test1234',
+      name: 'Test Buyer',
     } as any,
   })
 
@@ -114,7 +115,11 @@ describe('Stripe webhook handlers', () => {
       event: {
         type: 'checkout.session.completed',
         data: {
-          object: { id: 'cs_test_123', metadata: { orderId: String(order.id) } },
+          object: {
+            id: 'cs_test_123',
+            payment_intent: 'pi_test_checkout',
+            metadata: { orderId: String(order.id) },
+          },
         },
       },
       payload,
@@ -127,7 +132,39 @@ describe('Stripe webhook handlers', () => {
     })
     expect(paid.status).toBe('paid')
     expect(paid.stripeCheckoutSessionID).toBe('cs_test_123')
+    // PaymentIntent must be stored or organiser/dashboard refunds fail.
+    expect(paid.stripePaymentIntentID).toBe('pi_test_checkout')
     expect((paid.tickets as any[] | undefined) || []).toHaveLength(1)
+
+    // Webhook tickets must carry the buyer's name and email, not "Guest".
+    const buyer = order.buyer as any
+    for (const ticket of paid.tickets as any[]) {
+      expect(ticket.attendeeName).toBe('Test Buyer')
+      expect(ticket.attendeeEmail).toBe(buyer.email)
+    }
+  })
+
+  it('stores an expanded payment_intent object from the Checkout Session', async () => {
+    const order = await createPendingOrder(10, [
+      { ticketType: 'GA', quantity: 1, price: 10 },
+    ])
+
+    await checkoutSessionCompleted({
+      event: {
+        type: 'checkout.session.completed',
+        data: {
+          object: {
+            id: 'cs_test_expanded',
+            payment_intent: { id: 'pi_test_expanded', object: 'payment_intent' },
+            metadata: { orderId: String(order.id) },
+          },
+        },
+      },
+      payload,
+    })
+
+    const paid = await payload.findByID({ collection: 'orders', id: order.id, depth: 1 })
+    expect(paid.stripePaymentIntentID).toBe('pi_test_expanded')
   })
 
   it('does not double-generate tickets when the webhook fires twice', async () => {
@@ -154,6 +191,37 @@ describe('Stripe webhook handlers', () => {
     })
     expect(paid.status).toBe('paid')
     expect((paid.tickets as any[] | undefined) || []).toHaveLength(1)
+  })
+
+  it('refunds a web Checkout order through charge.refunded', async () => {
+    const order = await createPendingOrder(15, [
+      { ticketType: 'GA', quantity: 1, price: 15 },
+    ])
+
+    await checkoutSessionCompleted({
+      event: {
+        type: 'checkout.session.completed',
+        data: {
+          object: {
+            id: 'cs_test_refund',
+            payment_intent: 'pi_test_web_refund',
+            metadata: { orderId: String(order.id) },
+          },
+        },
+      },
+      payload,
+    })
+
+    await chargeRefunded({
+      event: {
+        type: 'charge.refunded',
+        data: { object: { id: 'ch_test_web', payment_intent: 'pi_test_web_refund' } },
+      },
+      payload,
+    })
+
+    const refunded = await payload.findByID({ collection: 'orders', id: order.id })
+    expect(refunded.status).toBe('refunded')
   })
 
   it('voids tickets and marks the order refunded via charge.refunded', async () => {

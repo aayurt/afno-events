@@ -3,6 +3,7 @@ import {
   assignedEventsFor,
   canAccessEvent,
   CHECK_IN_ROLES,
+  DELETE_EVENT_ROLES,
   DRAFT_EVENT_STATUSES,
   EVENT_ROLES,
   getMembershipRoles,
@@ -127,6 +128,7 @@ describe('capabilities', () => {
       'manage-money',
       'manage-profile',
       'view-team',
+      'delete-event',
       'manage-team',
       'delete-organisation',
       'scan',
@@ -136,11 +138,25 @@ describe('capabilities', () => {
       'manage-money',
       'manage-profile',
       'view-team',
+      'delete-event',
       'scan',
     ])
     expect(permissionsFor(['tenant-manager'])).toEqual(['manage-events', 'scan'])
     expect(permissionsFor(['tenant-check-in'])).toEqual(['scan'])
     expect(permissionsFor(['tenant-viewer'])).toEqual([])
+  })
+
+  // Deleting an event is narrower than editing one: a manager runs shows and
+  // edits details, but only an owner or admin may destroy the record. The
+  // portal hides the control and the DELETE route re-checks DELETE_EVENT_ROLES.
+  it('restricts deleting an event to owners and admins', () => {
+    for (const role of DELETE_EVENT_ROLES) {
+      expect(permissionsFor([role])).toContain('delete-event')
+    }
+    for (const role of EVENT_ROLES.filter((r) => !DELETE_EVENT_ROLES.includes(r))) {
+      expect(permissionsFor([role])).toContain('manage-events')
+      expect(permissionsFor([role])).not.toContain('delete-event')
+    }
   })
 
   // The organiser portal's read-only profile leans on these two: they are the

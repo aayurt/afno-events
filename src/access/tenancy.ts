@@ -43,6 +43,14 @@ export const MONEY_ROLES: TenantRole[] = ['tenant-owner', 'tenant-admin']
 /** Team management and deleting the organisation. */
 export const OWNER_ROLES: TenantRole[] = ['tenant-owner']
 
+/**
+ * Permanently destroying an event. Wider than the organisation itself (an owner
+ * only deletes the org) but narrower than editing it: a manager runs shows and
+ * edits details, yet cannot erase an event's history out from under the people
+ * who sold it.
+ */
+export const DELETE_EVENT_ROLES: TenantRole[] = ['tenant-owner', 'tenant-admin']
+
 /** Door: scanner + guest list. */
 export const CHECK_IN_ROLES: TenantRole[] = [
   'tenant-owner',
@@ -68,6 +76,7 @@ export type TenantPermission =
   | 'manage-profile'
   | 'manage-team'
   | 'delete-organisation'
+  | 'delete-event'
   | 'view-team'
   | 'scan'
 
@@ -78,6 +87,7 @@ export const permissionsFor = (roles: TenantRole[]): TenantPermission[] => {
   if (EVENT_ROLES.some((role) => held.has(role))) permissions.push('manage-events')
   if (MONEY_ROLES.some((role) => held.has(role)))
     permissions.push('manage-money', 'manage-profile', 'view-team')
+  if (DELETE_EVENT_ROLES.some((role) => held.has(role))) permissions.push('delete-event')
   if (OWNER_ROLES.some((role) => held.has(role)))
     permissions.push('manage-team', 'delete-organisation')
   if (CHECK_IN_ROLES.some((role) => held.has(role))) permissions.push('scan')

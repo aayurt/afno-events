@@ -279,7 +279,8 @@ export function TutorialDialog({
 
   const overlay = (
     <div
-      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4"
+      // Above the organiser header (z-[1001]): overlays are layer 1100.
+      className="fixed inset-0 z-[1100] flex items-end sm:items-center justify-center p-0 sm:p-4"
       role="presentation"
     >
       <div

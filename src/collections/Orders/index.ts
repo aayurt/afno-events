@@ -169,6 +169,21 @@ export const Orders: CollectionConfig = {
         ) {
           const generatedTickets: number[] = []
 
+          // Webhook payments (Stripe Checkout) run without a logged-in user,
+          // so fall back to the order's buyer. Otherwise web-sold tickets
+          // would show up as "Guest" with no email.
+          const buyerRef = (doc as any).buyer
+          const buyerDoc =
+            buyerRef !== null && typeof buyerRef === 'object'
+              ? buyerRef
+              : await req.payload
+                  .findByID({ collection: 'users', id: buyerRef, depth: 0, overrideAccess: true })
+                  .catch(() => null)
+          const attendeeName =
+            (req.user as any)?.name || (buyerDoc as any)?.name || 'Guest'
+          const attendeeEmail =
+            (req.user as any)?.email || (buyerDoc as any)?.email || ''
+
           if (doc.items && Array.isArray(doc.items)) {
             for (const item of doc.items) {
               for (let i = 0; i < item.quantity; i++) {
@@ -177,8 +192,8 @@ export const Orders: CollectionConfig = {
                   data: {
                     event: doc.event,
                     order: doc.id,
-                    attendeeName: (req.user as any)?.name || 'Guest',
-                    attendeeEmail: (req.user as any)?.email || '',
+                    attendeeName,
+                    attendeeEmail,
                     status: 'unused',
                     code: crypto.randomBytes(16).toString('hex'), // Ensure code is generated
                   },

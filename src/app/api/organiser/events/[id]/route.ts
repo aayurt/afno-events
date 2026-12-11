@@ -3,7 +3,9 @@ import { getPayload } from 'payload'
 import configPromise from '@payload-config'
 import {
   canAccessEvent,
+  DELETE_EVENT_ROLES,
   EVENT_ROLES,
+  hasTenantRole,
   isModerator,
   isPlatformAdmin,
   tenantIdsFor,
@@ -12,6 +14,8 @@ import { displayPriceRange } from '@/utilities/pricing'
 import { parseTicketLink } from '@/utilities/ticketLink'
 import { organiserSaveStatus } from '@/utilities/reviewState'
 import { sendEventApprovalEmails } from '@/emails'
+import { canDeleteEvent } from '@/utilities/eventRemoval'
+import { getStripe } from '@/utilities/stripe'
 
 async function resolveAuthAndEvent(req: NextRequest, idParam: string) {
   const payload = await getPayload({ config: configPromise })
@@ -256,6 +260,14 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   return NextResponse.json({ id: updated.id })
 }
 
+/**
+ * Permanently delete an event.
+ *
+ * Refuses (409) when the event has sales, because `orders.event` and
+ * `tickets.event` are `ON DELETE set null`: the delete would succeed and quietly
+ * strip buyers' orders and passes of the event they belong to. Unpublishing is
+ * the way to retire a sold event.
+ */
 export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params
   const resolved = await resolveAuthAndEvent(req, id)
@@ -263,23 +275,65 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ id: stri
     return NextResponse.json({ error: resolved.error }, { status: resolved.status })
   }
 
-  if (
-    isModerator(resolved.user) &&
-    (resolved.event as any).approvalStatus === 'approved' &&
-    (resolved.event as any).enabled
-  ) {
+  const { payload, user, event, eventId } = resolved
+  const tenantId = (event as any)?.tenant
+
+  if (isModerator(user)) {
+    // Matches `draftEventWriteAccess`: a moderator may clear unpublished events,
+    // but never take down something that is on sale.
+    if ((event as any).approvalStatus === 'approved' && (event as any).enabled) {
+      return NextResponse.json(
+        { error: 'Live events can only be taken down by a platform admin.' },
+        { status: 403 },
+      )
+    }
+  } else if (!isPlatformAdmin(user) && !hasTenantRole(user, tenantId, DELETE_EVENT_ROLES)) {
+    // Members can reach the event at all (EVENT_ROLES) but only an owner or
+    // admin may destroy it.
     return NextResponse.json(
-      { error: 'Live events can only be taken down by a platform admin.' },
+      { error: 'Only an owner or admin can delete an event.' },
       { status: 403 },
     )
   }
 
-  await resolved.payload.update({
-    collection: 'events',
-    id: resolved.eventId,
-    data: { enabled: false },
-    overrideAccess: true,
-  })
+  const [orders, tickets] = await Promise.all([
+    payload.count({ collection: 'orders', where: { event: { equals: eventId } } }).catch(() => null),
+    payload.count({ collection: 'tickets', where: { event: { equals: eventId } } }).catch(() => null),
+  ])
 
-  return NextResponse.json({ success: true })
+  const decision = canDeleteEvent({
+    // A failed count must not read as "safe to delete", so treat it as sold.
+    orders: orders?.totalDocs ?? 1,
+    tickets: tickets?.totalDocs ?? 1,
+  })
+  if (!decision.allowed) {
+    return NextResponse.json({ error: decision.error, code: decision.code }, { status: 409 })
+  }
+
+  // Best-effort: the Stripe product outlives the event otherwise, and it must
+  // never block the delete the organiser asked for.
+  const stripeProductID = (event as any).stripeProductID
+  if (stripeProductID) {
+    try {
+      await getStripe().products.update(stripeProductID, { active: false })
+    } catch (err) {
+      console.error(`[organiser/events] could not archive Stripe product ${stripeProductID}:`, err)
+    }
+  }
+
+  try {
+    await payload.delete({
+      collection: 'events',
+      id: eventId,
+      overrideAccess: true,
+    })
+  } catch (err: any) {
+    console.error(`[organiser/events] delete failed for event ${eventId}:`, err)
+    return NextResponse.json(
+      { error: 'This event could not be deleted. Please try again.' },
+      { status: 500 },
+    )
+  }
+
+  return NextResponse.json({ success: true, id: eventId })
 }
