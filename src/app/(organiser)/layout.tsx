@@ -13,6 +13,8 @@ import '../globals.css'
 export const metadata: Metadata = {
   title: 'Organiser Portal | Afno Events',
   description: 'Manage your events, tickets and door scanning with Afno Events.',
+  // The portal is a private tool: keep it out of search results.
+  robots: { index: false, follow: false, nocache: true },
 }
 
 export default async function OrganiserRootLayout({ children }: { children: React.ReactNode }) {

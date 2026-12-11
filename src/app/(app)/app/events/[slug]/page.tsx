@@ -23,6 +23,8 @@ import { getEventTierAvailability } from '@/utilities/ticketAvailability'
 import { formatEventDateLong, formatEventTime } from '@/utilities/formatEventDate'
 import { eventPriceLabel, isExternalPricing } from '@/utilities/pricing'
 import { ticketLinkHost } from '@/utilities/ticketLink'
+import { absoluteUrl, metaDescription } from '@/utilities/seo'
+import { buildEventJsonLd, serializeJsonLd } from '@/utilities/eventJsonLd'
 
 type Args = {
   params: Promise<{ slug: string }>
@@ -58,6 +60,8 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
   if (!event) notFound()
 
   const e = event as any
+  const canonicalPath = `/app/events/${e.slug || e.id}`
+  const jsonLd = buildEventJsonLd({ event: e, canonicalUrl: absoluteUrl(canonicalPath)! })
 
   // Prefer the real ticket tiers over the stored display string: an event whose
   // price was never entered keeps a placeholder like "Coming soon!" in
@@ -113,6 +117,11 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
 
   return (
     <div className="min-h-screen bg-background">
+      {/* Structured data: lets Google show date, venue and price in search. */}
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
+      />
       <div className="relative h-[420px] md:h-[560px] lg:h-[640px] bg-muted overflow-hidden">
         {getCardImageUrl(e.coverImage) ? (
           <>
@@ -569,10 +578,35 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
   })
 
   const event = result.docs[0]
-  if (!event) return { title: 'Event Not Found' }
+  if (!event) return { title: 'Event Not Found', robots: { index: false, follow: false } }
+
+  const e = event as any
+  const canonicalPath = `/app/events/${e.slug || e.id}`
+  const title = `${e.title} | Tickets | Afno Events`
+  const venue = e.location?.location || e.location?.mapLocation
+  const when = formatEventDateLong(e.startDatetime, e.timezone)
+  const description = metaDescription(
+    e.description,
+    [when, venue, `Get tickets for ${e.title} on Afno Events.`].filter(Boolean).join(' · '),
+  )
+  const cover = absoluteUrl(getCardImageUrl(e.coverImage))
 
   return {
-    title: `${event.title} | Afno Events`,
-    description: event.description || '',
+    title,
+    description,
+    alternates: { canonical: canonicalPath },
+    openGraph: {
+      type: 'website',
+      title,
+      description,
+      url: canonicalPath,
+      images: cover ? [{ url: cover, alt: e.title }] : undefined,
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: cover ? [cover] : undefined,
+    },
   }
 }
