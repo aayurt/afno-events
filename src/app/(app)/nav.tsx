@@ -207,7 +207,7 @@ export function AppNav({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-background flex flex-col">
       {!isAuthPage && (
-        <header className="fixed top-0 left-0 right-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <header className="glass-bar fixed top-0 left-0 right-0 z-50 border-b border-black/[0.08] dark:border-white/10">
           <div className="mx-auto max-w-6xl flex items-center justify-between h-22 px-4">
             <Link href="/app/events" className="flex items-center shrink-0">
               <img src="/logo.png" alt="AfnoEvents" className="h-20 w-20" />
@@ -272,7 +272,7 @@ export function AppNav({ children }: { children: React.ReactNode }) {
       </main>
 
       {!isAuthPage && (
-        <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+        <nav className="glass-bar fixed bottom-0 left-0 right-0 z-50 border-t border-black/[0.08] dark:border-white/10">
           <div className="mx-auto max-w-2xl flex items-center justify-around h-16 px-4">
             {getTabs(t).map(({ href, label, icon: Icon }) => {
               const active = isActive(href)

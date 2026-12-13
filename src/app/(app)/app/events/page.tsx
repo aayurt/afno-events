@@ -133,7 +133,7 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
                     'rounded-[4px] px-3 h-7 text-xs font-mono uppercase tracking-wider transition-all',
                     isActive
                       ? 'bg-alpine-600 hover:bg-alpine-700 text-white border-alpine-600 shadow-xs'
-                      : 'border-alpine-500/30 bg-white/80 dark:bg-slate-900/80 text-foreground hover:bg-alpine-50/80 dark:hover:bg-slate-800'
+                      : 'border-alpine-500/30 bg-white/80 text-foreground hover:bg-alpine-50/80 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800'
                   )}
                 >
                   {label}
@@ -210,7 +210,7 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
 
                     <div className="absolute top-2 left-2 flex flex-col items-start gap-1.5">
                       <span
-                        className="bg-white/90 dark:bg-slate-900/90 text-foreground border border-alpine-500/30 text-[11px] font-mono uppercase tracking-wider rounded-[4px] px-2 py-0.5 backdrop-blur-sm shadow-xs"
+                        className="bg-white/90 dark:bg-slate-900 text-foreground border border-alpine-500/30 text-[11px] font-mono uppercase tracking-wider rounded-[4px] px-2 py-0.5 backdrop-blur-sm shadow-xs"
                       >
                         {event.tags?.[0] || t('allEvents')}
                       </span>
@@ -220,7 +220,7 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
                       />
                     </div>
 
-                    <div className="absolute bottom-2 left-2 bg-white/95 dark:bg-slate-900/95 border border-alpine-500/25 rounded-[4px] px-2 py-1 text-xs font-semibold shadow-xs">
+                    <div className="absolute bottom-2 left-2 bg-white/95 dark:bg-slate-900 border border-alpine-500/25 rounded-[4px] px-2 py-1 text-xs font-semibold shadow-xs">
                       <span className={`${isPast ? 'text-slate-500' : 'text-alpine-600'} uppercase text-xs font-mono font-bold`}>{month}</span>
                       <span className="ml-1 font-bold text-foreground font-mono">{day}</span>
                     </div>

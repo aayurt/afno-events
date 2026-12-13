@@ -31,7 +31,7 @@ export function CookieConsent() {
       role="dialog"
       aria-label="Cookie choice"
       aria-live="polite"
-      className="fixed inset-x-3 bottom-3 z-[1200] mx-auto max-w-2xl rounded-[8px] border border-alpine-500/30 bg-white/95 p-4 shadow-lg backdrop-blur dark:border-alpine-500/30 dark:bg-slate-900/95 sm:inset-x-4 sm:bottom-4"
+      className="fixed inset-x-3 bottom-3 z-[1200] mx-auto max-w-2xl rounded-[8px] border border-alpine-500/30 bg-white/95 p-4 shadow-lg backdrop-blur dark:border-alpine-500/30 dark:bg-slate-900 sm:inset-x-4 sm:bottom-4"
     >
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-slate-700 dark:text-slate-200">

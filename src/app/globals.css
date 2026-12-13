@@ -159,6 +159,22 @@
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 
+  /* macOS-style vibrancy for the fixed top and bottom bars. A heavy blur plus
+     a near-opaque tint keeps labels readable while the page scrolls under it.
+     `color-mix` is used because Tailwind's `/opacity` does not work on the
+     oklch theme colours. */
+  .glass-bar {
+    background-color: color-mix(in oklab, var(--background) 88%, transparent);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .glass-bar {
+      background-color: var(--background);
+    }
+  }
+
   /* Event poster: a soft halo in the theme colour plus a deeper shadow, so
      the artwork reads as a framed print at every screen size. */
   .poster-glow {
