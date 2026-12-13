@@ -26,6 +26,7 @@ import { FavoriteButton } from './[slug]/favorite-button'
 import { EventSearchBar } from './search-bar'
 import { getEventStatus } from '@/components/events/event-status'
 import { EventStatusBadge } from '@/components/events/event-status-badge'
+import { PastEventOverlay } from '@/components/events/past-event-overlay'
 import { EventAlertFallback } from './event-alert-fallback'
 
 function formatMonthDay(startDatetime: string | null) {
@@ -204,6 +205,8 @@ export default async function EventsPage({ searchParams: searchParamsPromise }: 
                         <Calendar size={48} className="opacity-20" />
                       </div>
                     )}
+
+                    {isPast && <PastEventOverlay label={et('past')} />}
 
                     <div className="absolute top-2 left-2 flex flex-col items-start gap-1.5">
                       <span

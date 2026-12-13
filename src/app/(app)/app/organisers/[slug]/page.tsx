@@ -14,6 +14,7 @@ import { OrganiserAvatar } from '@/components/ui/organiser-avatar'
 import { formatEventDate } from '@/utilities/formatEventDate'
 import { getEventStatus } from '@/components/events/event-status'
 import { EventStatusBadge } from '@/components/events/event-status-badge'
+import { PastEventOverlay } from '@/components/events/past-event-overlay'
 
 type Args = {
   params: Promise<{ slug: string }>
@@ -180,6 +181,9 @@ export default async function OrganiserPage({ params: paramsPromise, searchParam
                       <div className="absolute top-3 right-3 font-mono text-[11px] font-medium px-2 py-0.5 rounded border border-emerald-500/30 bg-background/85 backdrop-blur-sm text-emerald-500">
                         {t('free')}
                       </div>
+                    )}
+                    {getEventStatus(event.startDatetime, event.endDatetime) === 'past' && (
+                      <PastEventOverlay label={et('past')} />
                     )}
                     <div className="absolute top-3 left-3">
                       <EventStatusBadge
