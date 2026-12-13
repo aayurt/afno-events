@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { getScopedI18n } from '@/locales/server'
 import { formatEventDateLong, formatEventTime } from '@/utilities/formatEventDate'
+import { PurchaseEvent } from '@/components/Analytics/PurchaseEvent'
 import { OrderStatusPoller } from './order-status-poller'
 
 type Args = {
@@ -35,9 +36,20 @@ export default async function OrderSuccessPage({ params: paramsPromise }: Args) 
   const o = order as any
   const event = typeof o.event === 'object' ? o.event : null
   const isPaid = o.status === 'paid'
+  const ticketCount = Array.isArray(o.items)
+    ? o.items.reduce((sum: number, item: any) => sum + (item.quantity || 0), 0)
+    : 0
 
   return (
     <div className="container py-20 flex justify-center">
+      {isPaid && (
+        <PurchaseEvent
+          orderId={o.id}
+          value={o.totalAmount ?? 0}
+          eventTitle={event?.title}
+          itemCount={ticketCount || 1}
+        />
+      )}
       <div className="w-full max-w-lg">
         <Card className="rounded-2xl">
           <CardContent className="p-8 text-center space-y-6">

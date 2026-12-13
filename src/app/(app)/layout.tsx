@@ -7,6 +7,8 @@ import React from 'react'
 
 import { Providers } from '@/providers'
 import { InitTheme } from '@/providers/Theme/InitTheme'
+import { CookieConsent } from '@/components/Analytics/CookieConsent'
+import { GoogleTagManager } from '@/components/Analytics/GoogleTagManager'
 import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
 import { getServerSideURL } from '@/utilities/getURL'
 import '../globals.css'
@@ -30,6 +32,8 @@ export default async function AppRootLayout({ children }: { children: React.Reac
         <Providers>
           <I18nProvider locale={locale}>
             <AppNav>{children}</AppNav>
+            <GoogleTagManager />
+            <CookieConsent />
           </I18nProvider>
         </Providers>
       </body>

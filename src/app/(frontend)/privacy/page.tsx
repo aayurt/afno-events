@@ -39,7 +39,17 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold">4. Data retention</h2>
+        <h2 className="text-xl font-semibold">4. Analytics cookies</h2>
+        <p className="text-muted-foreground">
+          We use Google Analytics to count visits and see which events and pages people open. It runs only
+          after you press Accept in the cookie banner. If you decline, no analytics cookie is set and the
+          site works the same. Google stores the measurements; we do not send your name, email or payment
+          details to it.
+        </p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">5. Data retention</h2>
         <p className="text-muted-foreground">
           We keep account and order records for as long as needed to provide our services and comply with
           legal obligations. Location rows are deleted when sharing ends; stale records are purged
@@ -48,7 +58,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold">5. Your rights</h2>
+        <h2 className="text-xl font-semibold">6. Your rights</h2>
         <p className="text-muted-foreground">
           You can access, correct, or delete your personal information from your profile settings, or by
           contacting us. You can disable push notifications and stop location sharing at any time.
@@ -56,7 +66,7 @@ export default function PrivacyPage() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-xl font-semibold">6. Contact</h2>
+        <h2 className="text-xl font-semibold">7. Contact</h2>
         <p className="text-muted-foreground">
           Questions about this policy? Contact us via the{' '}
           <Link href="/contact" className="text-primary hover:underline">contact page</Link>.

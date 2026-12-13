@@ -9,6 +9,8 @@ import { Footer } from '@/Footer/Component'
 import { Header } from '@/Header/Component'
 import { Providers } from '@/providers'
 import { InitTheme } from '@/providers/Theme/InitTheme'
+import { CookieConsent } from '@/components/Analytics/CookieConsent'
+import { GoogleTagManager } from '@/components/Analytics/GoogleTagManager'
 import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
 
 import { getServerSideURL } from '@/utilities/getURL'
@@ -36,6 +38,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <Header />
           {children}
           <Footer />
+          <GoogleTagManager />
+          <CookieConsent />
         </Providers>
       </body>
     </html>
