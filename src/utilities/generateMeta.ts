@@ -28,10 +28,15 @@ export const generateMeta = async (args: {
 
   const title = doc?.meta?.title ? doc?.meta?.title + ' | Afno Events' : 'Afno Events'
 
+  // Shared links need a line of text. An empty one leaves a bare card.
+  const description =
+    doc?.meta?.description ||
+    'Find events near you and book tickets in seconds on Afno Events.'
+
   return {
-    description: doc?.meta?.description,
+    description,
     openGraph: mergeOpenGraph({
-      description: doc?.meta?.description || '',
+      description,
       images: ogImage
         ? [
             {

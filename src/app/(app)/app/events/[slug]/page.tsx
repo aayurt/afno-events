@@ -583,6 +583,9 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
     [when, venue, `Get tickets for ${e.title} on Afno Events.`].filter(Boolean).join(' · '),
   )
   const cover = absoluteUrl(getCardImageUrl(e.coverImage))
+  // A wide card beats the tall poster in link previews: Facebook and X crop
+  // 4:5 artwork badly. The poster stays as the fallback image.
+  const shareCard = absoluteUrl(`/api/og/event/${e.slug || e.id}`)
 
   return {
     title,
@@ -593,13 +596,17 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
       title,
       description,
       url: canonicalPath,
-      images: cover ? [{ url: cover, alt: e.title }] : undefined,
+      images: shareCard
+        ? [{ url: shareCard, width: 1200, height: 630, alt: e.title }]
+        : cover
+          ? [{ url: cover, alt: e.title }]
+          : undefined,
     },
     twitter: {
       card: 'summary_large_image',
       title,
       description,
-      images: cover ? [cover] : undefined,
+      images: shareCard ? [shareCard] : cover ? [cover] : undefined,
     },
   }
 }
