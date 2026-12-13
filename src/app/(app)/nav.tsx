@@ -9,6 +9,7 @@ import { authClient } from '@/lib/auth/client'
 import { useTheme } from '@/providers/Theme'
 import { themeLocalStorageKey } from '@/providers/Theme/ThemeSelector/types'
 import { fireDueReminders } from '@/lib/reminders'
+import { SQUADS_ENABLED } from '@/lib/features'
 import { useScopedI18n } from '@/locales/client'
 import { OnboardingModal } from './onboarding'
 
@@ -48,12 +49,14 @@ function HeaderBell({
   )
 }
 
-const getTabs = (t: (key: any, params?: any) => any) => [
-  { href: '/app/events', label: t('events'), icon: Calendar },
-  { href: '/app/tickets', label: t('tickets'), icon: Ticket },
-  { href: '/app/circles', label: t('circles'), icon: Users },
-  { href: '/app/profile', label: t('profile'), icon: User },
-]
+const getTabs = (t: (key: any, params?: any) => any) =>
+  [
+    { href: '/app/events', label: t('events'), icon: Calendar },
+    { href: '/app/tickets', label: t('tickets'), icon: Ticket },
+    // Squads stay out of the bar until the feature is finished.
+    SQUADS_ENABLED ? { href: '/app/circles', label: t('circles'), icon: Users } : null,
+    { href: '/app/profile', label: t('profile'), icon: User },
+  ].filter((tab): tab is { href: string; label: any; icon: LucideIcon } => tab !== null)
 
 type ThemePref = 'light' | 'dark'
 
@@ -213,12 +216,14 @@ export function AppNav({ children }: { children: React.ReactNode }) {
             {authChecked && signedIn ? (
               <div className="flex items-center gap-1 shrink-0">
                 <ThemeCycleButton label={tp('theme')} />
-                <HeaderBell
-                  href="/app/circles/alerts"
-                  title={t('squadAlerts')}
-                  icon={UsersRound}
-                  unread={alertsUnread}
-                />
+                {SQUADS_ENABLED && (
+                  <HeaderBell
+                    href="/app/circles/alerts"
+                    title={t('squadAlerts')}
+                    icon={UsersRound}
+                    unread={alertsUnread}
+                  />
+                )}
                 <HeaderBell
                   href="/app/notifications"
                   title={t('notificationsBell')}

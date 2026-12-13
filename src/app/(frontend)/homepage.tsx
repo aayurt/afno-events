@@ -317,7 +317,7 @@ export default async function HomePage() {
                   Get passes straight to your Apple Wallet.
                 </h3>
                 <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed font-sans">
-                  Never search through spam emails for a ticket PDF again. Download Afno Events on iOS for 1-tap gate scans, attendee circles with friends, and gate location notifications.
+                  Never search through spam emails for a ticket PDF again. Download Afno Events on iOS for 1-tap gate scans and gate location notifications.
                 </p>
               </div>
 
