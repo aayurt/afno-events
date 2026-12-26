@@ -85,15 +85,29 @@ export default function NotificationsPage() {
     }
   }, [t])
 
+  // Opening the inbox clears the bell, but the rows stay bold until they are
+  // tapped (seen is not read).
+  const markSeen = useCallback(async () => {
+    try {
+      await fetch('/api/notifications/mark-seen', {
+        method: 'POST',
+        credentials: 'include',
+      })
+    } catch {}
+  }, [])
+
   useEffect(() => {
     async function init() {
       const result = await authClient.getSession()
       setSession(result.data?.user ?? null)
-      if (result.data?.user) await load()
+      if (result.data?.user) {
+        await load()
+        await markSeen()
+      }
       setLoading(false)
     }
     init()
-  }, [load])
+  }, [load, markSeen])
 
   const unreadCount = notifs.filter((n) => !n.read).length
 

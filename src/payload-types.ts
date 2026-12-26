@@ -1038,6 +1038,14 @@ export interface Notification {
   type?: ('info' | 'event' | 'reminder' | 'system' | 'gallery') | null;
   read?: boolean | null;
   /**
+   * Cleared from the bell when the user opens the inbox.
+   */
+  seenAt?: string | null;
+  /**
+   * Set for event announcements only.
+   */
+  event?: (number | null) | Event;
+  /**
    * Optional link to redirect the user (e.g. /events/123)
    */
   link?: string | null;
@@ -2036,6 +2044,8 @@ export interface NotificationsSelect<T extends boolean = true> {
   message?: T;
   type?: T;
   read?: T;
+  seenAt?: T;
+  event?: T;
   link?: T;
   updatedAt?: T;
   createdAt?: T;

@@ -4,6 +4,11 @@ const COOLDOWN_RETENTION_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
 // Keep expired location rows briefly so we never race a live client; then purge.
 const EXPIRED_LOCATION_RETENTION_MS = 60 * 60 * 1000 // 1 hour
 
+// Old inbox rows pile up and make the bell noisy. Drop them after 90 days, and
+// drop event announcements a week after the event has ended.
+const NOTIFICATION_RETENTION_MS = 90 * 24 * 60 * 60 * 1000 // 90 days
+const ENDED_EVENT_GRACE_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
+
 // Warn once per process about missing tables, then stay quiet.
 let warnedMissingTables = false
 
@@ -59,6 +64,53 @@ const purgeStaleRows = async (payload: any): Promise<boolean> => {
     ok = false
     if (isMissingTableError(error)) logMissingTables(payload, 'circle_locations')
     else payload.logger.error(`Cleanup: error purging expired locations: ${error?.message ?? error}`)
+  }
+  try {
+    await payload.delete({
+      collection: 'notifications' as any,
+      where: {
+        createdAt: { lessThan: new Date(now - NOTIFICATION_RETENTION_MS).toISOString() },
+      },
+      overrideAccess: true,
+    })
+  } catch (error: any) {
+    ok = false
+    if (isMissingTableError(error)) logMissingTables(payload, 'notifications')
+    else payload.logger.error(`Cleanup: error purging old notifications: ${error?.message ?? error}`)
+  }
+  try {
+    const endedBefore = new Date(now - ENDED_EVENT_GRACE_MS).toISOString()
+    const endedEvents = await payload.find({
+      collection: 'events' as any,
+      where: {
+        or: [
+          { endDatetime: { lessThan: endedBefore } },
+          {
+            and: [
+              { endDatetime: { exists: false } },
+              { startDatetime: { lessThan: endedBefore } },
+            ],
+          },
+        ],
+      },
+      limit: 500,
+      depth: 0,
+      pagination: false,
+      select: { id: true },
+      overrideAccess: true,
+    })
+    const endedIds = (endedEvents.docs || []).map((event: any) => event.id)
+    if (endedIds.length > 0) {
+      await payload.delete({
+        collection: 'notifications' as any,
+        where: { event: { in: endedIds } } as any,
+        overrideAccess: true,
+      })
+    }
+  } catch (error: any) {
+    ok = false
+    if (isMissingTableError(error)) logMissingTables(payload, 'notifications')
+    else payload.logger.error(`Cleanup: error purging ended-event notifications: ${error?.message ?? error}`)
   }
   return ok
 }

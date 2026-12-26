@@ -194,7 +194,7 @@ export default buildConfig({
     ...plugins,
     stripePlugin({
       stripeSecretKey: process.env.STRIPE_SECRET_KEY || '',
-      isTestKey: true, // Set to false in production
+      isTestKey: process.env.STRIPE_SECRET_KEY?.startsWith('sk_test_') ?? false,
       stripeWebhooksEndpointSecret: process.env.STRIPE_WEBHOOK_SECRET,
       webhooks: {
         'payment_intent.succeeded': paymentIntentSucceeded,

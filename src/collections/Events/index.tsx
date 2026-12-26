@@ -183,22 +183,68 @@ export const Events: CollectionConfig = {
         }
 
         try {
-          const users = await req.payload.find({
+          // Only users who asked for one of the event's categories get an inbox
+          // row. An empty preference list means "all categories" — the app's
+          // default — so those users still get it.
+          const notifyTags: string[] = Array.isArray(doc.tags) ? doc.tags : []
+          const allUsers = await req.payload.find({
             collection: 'users',
             limit: 1000,
+            depth: 0,
+            pagination: false,
+            select: { subscribedCategories: true } as any,
           })
-          users.docs.forEach((user) => {
-            req.payload.create({
-              collection: 'notifications',
-              data: {
-                user: user.id,
-                title: 'Check out for ' + doc.title + ' event.',
-                message: doc.description || 'Check out the ' + doc.title + ' event.',
-                type: 'event',
-                link: `/events/${doc.slug}`,
-              },
-            })
+          const recipients = allUsers.docs.filter((user: any) => {
+            if (notifyTags.length === 0) return true
+            const prefs = Array.isArray(user.subscribedCategories)
+              ? user.subscribedCategories
+              : []
+            if (prefs.length === 0) return true
+            return prefs.some((tag: string) => notifyTags.includes(tag))
           })
+
+          // One row per user per event, even if the event is published, hidden
+          // and published again.
+          const existing = await req.payload.find({
+            collection: 'notifications',
+            where: { event: { equals: doc.id } } as any,
+            limit: 1000,
+            depth: 0,
+            pagination: false,
+            select: { user: true } as any,
+          })
+          const alreadySent = new Set(
+            existing.docs.map((row: any) =>
+              typeof row.user === 'object' && row.user ? row.user.id : row.user,
+            ),
+          )
+          const pending = recipients.filter((user: any) => !alreadySent.has(user.id))
+
+          // Small batches keep the save responsive instead of one long chain of
+          // 1000 awaits. allSettled so one bad row cannot abort the rest.
+          const BATCH_SIZE = 10
+          for (let i = 0; i < pending.length; i += BATCH_SIZE) {
+            const results = await Promise.allSettled(
+              pending.slice(i, i + BATCH_SIZE).map((user: any) =>
+                req.payload.create({
+                  collection: 'notifications',
+                  data: {
+                    user: user.id,
+                    title: 'Check out for ' + doc.title + ' event.',
+                    message: doc.description || 'Check out the ' + doc.title + ' event.',
+                    type: 'event',
+                    link: `/events/${doc.slug}`,
+                    event: doc.id,
+                  } as any,
+                }),
+              ),
+            )
+            for (const result of results) {
+              if (result.status === 'rejected') {
+                console.error('[fanout] notification create failed:', result.reason)
+              }
+            }
+          }
           const ci = typeof doc.coverImage === 'object' ? doc.coverImage : null
           const imageUrl = ci?.url
           const eventTags: string[] = Array.isArray(doc.tags) ? doc.tags : []

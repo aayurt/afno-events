@@ -157,7 +157,8 @@ ssh "$SERVER" bash -s <<'EOF'
   echo "✅ All native binaries are Linux ELF."
 
   echo "🔄 Restarting PM2 process..."
-  pm2 reload multi-tenant-portfolio --update-env || pm2 restart multi-tenant-portfolio || pm2 start ecosystem.config.cjs
+  # Reload from the ecosystem file so node_args / max_memory_restart changes apply.
+  pm2 startOrReload ecosystem.config.cjs --update-env || pm2 reload multi-tenant-portfolio --update-env || pm2 restart multi-tenant-portfolio
   pm2 save
 
   echo "⏳ Waiting for app to come up..."

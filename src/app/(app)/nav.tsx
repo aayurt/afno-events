@@ -42,7 +42,8 @@ function HeaderBell({
       <Icon size={20} />
       {unread > 0 && (
         <span className="absolute top-0.5 right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-background">
-          {unread > 99 ? '99+' : unread}
+          {/* One digit only: a big number reads as spam. */}
+          {unread > 9 ? '9+' : unread}
         </span>
       )}
     </Link>
@@ -130,16 +131,25 @@ export function AppNav({ children }: { children: React.ReactNode }) {
     return data.totalDocs || 0
   }, [])
 
+  const fetchNotificationsUnread = useCallback(async (): Promise<number> => {
+    // Counts new items only (unread and not yet seen in the inbox), so opening
+    // the inbox clears the bell.
+    const res = await fetch('/api/notifications/unread-count', { credentials: 'include' })
+    if (!res.ok) return 0
+    const data = await res.json()
+    return typeof data?.count === 'number' ? data.count : 0
+  }, [])
+
   const loadUnread = useCallback(async () => {
     try {
       const [alerts, notifs] = await Promise.all([
         fetchUnreadCount('/api/circle-alerts?where[read][equals]=false&limit=1&depth=0'),
-        fetchUnreadCount('/api/notifications?where[read][equals]=false&limit=1&depth=0'),
+        fetchNotificationsUnread(),
       ])
       setAlertsUnread(alerts)
       setNotifsUnread(notifs)
     } catch {}
-  }, [fetchUnreadCount])
+  }, [fetchUnreadCount, fetchNotificationsUnread])
 
   useEffect(() => {
     let cancelled = false
