@@ -262,7 +262,7 @@ export const EventPhotos: CollectionConfig = {
                   title: 'Your photo was approved!',
                   message: `Your photo at ${event?.title || 'the event'} has been approved and is now visible in the gallery.`,
                   type: 'gallery',
-                  link: `/events/${(event as any)?.slug || ''}/gallery`,
+                  link: `/events/${event?.id}/gallery`,
                 },
               })
             } catch (error) {

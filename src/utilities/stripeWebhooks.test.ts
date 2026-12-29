@@ -267,6 +267,130 @@ describe('Stripe webhook handlers', () => {
     }
   })
 
+  it('keeps the order and tickets when charge.refunded is only a partial refund', async () => {
+    const order = await createPendingOrder(30, [
+      { ticketType: 'General', quantity: 2, price: 15 },
+    ])
+
+    await paymentIntentSucceeded({
+      event: {
+        type: 'payment_intent.succeeded',
+        data: {
+          object: { id: 'pi_test_partial', metadata: { orderId: String(order.id) } },
+        },
+      },
+      payload,
+    })
+
+    await chargeRefunded({
+      event: {
+        type: 'charge.refunded',
+        data: {
+          object: {
+            id: 'ch_test_partial',
+            payment_intent: 'pi_test_partial',
+            refunded: false,
+            amount: 3000,
+            amount_refunded: 1000,
+          },
+        },
+      },
+      payload,
+    })
+
+    const stillPaid = await payload.findByID({ collection: 'orders', id: order.id, depth: 1 })
+    expect(stillPaid.status).toBe('paid')
+    const { docs } = await payload.find({
+      collection: 'tickets',
+      where: { order: { equals: order.id } },
+      limit: 100,
+    })
+    expect(docs).toHaveLength(2)
+    for (const ticket of docs) {
+      expect(ticket.status).toBe('unused')
+    }
+  })
+
+  it('does not re-mark a refunded order as paid when a late event arrives', async () => {
+    const order = await createPendingOrder(12, [
+      { ticketType: 'GA', quantity: 1, price: 12 },
+    ])
+
+    await paymentIntentSucceeded({
+      event: {
+        type: 'payment_intent.succeeded',
+        data: {
+          object: { id: 'pi_test_late', metadata: { orderId: String(order.id) } },
+        },
+      },
+      payload,
+    })
+    await chargeRefunded({
+      event: {
+        type: 'charge.refunded',
+        data: { object: { id: 'ch_test_late', payment_intent: 'pi_test_late', refunded: true } },
+      },
+      payload,
+    })
+
+    await paymentIntentSucceeded({
+      event: {
+        type: 'payment_intent.succeeded',
+        data: {
+          object: { id: 'pi_test_late', metadata: { orderId: String(order.id) } },
+        },
+      },
+      payload,
+    })
+
+    const refunded = await payload.findByID({ collection: 'orders', id: order.id })
+    expect(refunded.status).toBe('refunded')
+  })
+
+  it('waits for async_payment_succeeded when a Checkout Session is still unpaid', async () => {
+    const order = await createPendingOrder(10, [
+      { ticketType: 'GA', quantity: 1, price: 10 },
+    ])
+
+    await checkoutSessionCompleted({
+      event: {
+        type: 'checkout.session.completed',
+        data: {
+          object: {
+            id: 'cs_test_unpaid',
+            payment_intent: 'pi_test_unpaid',
+            payment_status: 'unpaid',
+            metadata: { orderId: String(order.id) },
+          },
+        },
+      },
+      payload,
+    })
+
+    const pending = await payload.findByID({ collection: 'orders', id: order.id, depth: 1 })
+    expect(pending.status).toBe('pending')
+    expect(((pending.tickets as any[] | undefined) || [])).toHaveLength(0)
+
+    await checkoutSessionCompleted({
+      event: {
+        type: 'checkout.session.async_payment_succeeded',
+        data: {
+          object: {
+            id: 'cs_test_unpaid',
+            payment_intent: 'pi_test_unpaid',
+            payment_status: 'paid',
+            metadata: { orderId: String(order.id) },
+          },
+        },
+      },
+      payload,
+    })
+
+    const paid = await payload.findByID({ collection: 'orders', id: order.id, depth: 1 })
+    expect(paid.status).toBe('paid')
+    expect(((paid.tickets as any[] | undefined) || [])).toHaveLength(1)
+  })
+
   it('ignores charge.refunded when no order matches the payment intent', async () => {
     // No order references pi_unknown, so this must not throw or change anything.
     await expect(

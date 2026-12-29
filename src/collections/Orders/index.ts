@@ -19,6 +19,7 @@ import {
   hasActiveOrder,
   validateOrderStock,
 } from '@/utilities/ticketAvailability'
+import { priceOrderItems } from '@/utilities/orderPricing'
 import { formatPurchaseTime, publishNtfy } from '@/utilities/ntfy'
 
 export const Orders: CollectionConfig = {
@@ -86,6 +87,14 @@ export const Orders: CollectionConfig = {
             })
             .catch(() => null)
           const singleTicket = Boolean((eventDoc as any)?.limitOneOrderPerAccount)
+          // Never trust prices or the total sent by the client. Recompute from
+          // the event's own ticket tiers so a tampered request can't underpay.
+          const priced = priceOrderItems(
+            ((eventDoc as any)?.pricing?.ticketTypes || []) as any[],
+            items as any[],
+          )
+          ;(data as any).items = priced.items
+          ;(data as any).totalAmount = priced.totalAmount
           // One order per account: reject before stock checks (more specific).
           const buyerRef = (data as any)?.buyer
           const buyerId = buyerRef !== null && typeof buyerRef === 'object' ? buyerRef.id : buyerRef
@@ -335,6 +344,13 @@ export const Orders: CollectionConfig = {
             return Response.json({ error: 'Forbidden' }, { status: 403 })
           }
 
+          if (order.status === 'paid') {
+            return Response.json({ clientSecret: null })
+          }
+          if (order.status === 'cancelled' || order.status === 'refunded') {
+            return Response.json({ error: 'This order is no longer payable.' }, { status: 400 })
+          }
+
           // Free order — mark as paid immediately, no Stripe needed
           if (!order.totalAmount || order.totalAmount === 0) {
             await payload.update({
@@ -347,15 +363,96 @@ export const Orders: CollectionConfig = {
           }
 
           const stripe = getStripe()
+          const amount = Math.round(order.totalAmount * 100)
 
-          const paymentIntent = await stripe.paymentIntents.create({
-            amount: Math.round(order.totalAmount * 100),
-            currency: 'gbp',
-            metadata: {
-              orderId: order.id.toString(),
+          // The same order can be paid in the app or on the website. Close an
+          // open Checkout Session before starting the mobile PaymentIntent so
+          // the buyer cannot complete both.
+          if (order.stripeCheckoutSessionID) {
+            try {
+              const session = await stripe.checkout.sessions.retrieve(
+                order.stripeCheckoutSessionID,
+              )
+              if (session.status === 'complete') {
+                await payload.update({
+                  collection: 'orders',
+                  id: order.id,
+                  data: { status: 'paid' },
+                  req,
+                })
+                return Response.json({ clientSecret: null })
+              }
+              if (session.status === 'open') {
+                await stripe.checkout.sessions.expire(
+                  order.stripeCheckoutSessionID,
+                )
+              }
+            } catch (error: any) {
+              req.payload.logger.warn(
+                `Could not close existing Checkout Session for order ${order.id}: ${error.message}`,
+              )
+              if (error?.code !== 'resource_missing') {
+                return Response.json(
+                  { error: 'Unable to switch payment method. Please try again.' },
+                  { status: 409 },
+                )
+              }
+            }
+          }
+
+          // Retries, double taps and app restarts must not create a second
+          // PaymentIntent (and potentially a second charge). Reuse the one
+          // already attached to this order while it is still payable.
+          if (order.stripePaymentIntentID) {
+            try {
+              const existing = await stripe.paymentIntents.retrieve(
+                order.stripePaymentIntentID,
+              )
+
+              if (existing.status === 'succeeded') {
+                await payload.update({
+                  collection: 'orders',
+                  id: order.id,
+                  data: { status: 'paid' },
+                  req,
+                })
+                return Response.json({ clientSecret: null })
+              }
+
+              const sameAmount =
+                existing.amount === amount &&
+                existing.currency === 'gbp' &&
+                existing.metadata?.orderId === order.id.toString()
+              if (
+                existing.status !== 'canceled' &&
+                sameAmount &&
+                existing.client_secret
+              ) {
+                return Response.json({ clientSecret: existing.client_secret })
+              }
+            } catch (error: any) {
+              req.payload.logger.warn(
+                `Could not retrieve existing PaymentIntent for order ${order.id}: ${error.message}`,
+              )
+            }
+          }
+
+          const paymentIntent = await stripe.paymentIntents.create(
+            {
+              amount,
+              currency: 'gbp',
+              metadata: {
+                orderId: order.id.toString(),
+              },
+              receipt_email: user.email,
+              // Cards, Apple Pay and other wallets enabled in the Stripe
+              // dashboard. Web Checkout gets the same methods automatically.
+              automatic_payment_methods: { enabled: true },
             },
-            receipt_email: user.email,
-          })
+            order.stripePaymentIntentID
+              ? undefined
+              : { idempotencyKey: `order-${order.id}-payment` },
+          )
 
           // Remember the PaymentIntent so confirm-payment can verify it server-side.
           await payload.update({
@@ -402,6 +499,13 @@ export const Orders: CollectionConfig = {
             return Response.json({ error: 'Forbidden' }, { status: 403 })
           }
 
+          if (order.status === 'paid') {
+            return Response.json({ url: null })
+          }
+          if (order.status === 'cancelled' || order.status === 'refunded') {
+            return Response.json({ error: 'This order is no longer payable.' }, { status: 400 })
+          }
+
           // Free order — mark as paid immediately, no Stripe needed.
           if (!order.totalAmount || order.totalAmount === 0) {
             await payload.update({
@@ -414,6 +518,83 @@ export const Orders: CollectionConfig = {
           }
 
           const stripe = getStripe()
+
+          // Close an unfinished in-app PaymentIntent before opening website
+          // Checkout. A completed one means the order is already paid.
+          if (order.stripePaymentIntentID) {
+            try {
+              const intent = await stripe.paymentIntents.retrieve(
+                order.stripePaymentIntentID,
+              )
+              if (intent.status === 'succeeded') {
+                await payload.update({
+                  collection: 'orders',
+                  id: order.id,
+                  data: { status: 'paid' },
+                  req,
+                })
+                return Response.json({ url: null })
+              }
+              if (intent.status !== 'canceled') {
+                try {
+                  await stripe.paymentIntents.cancel(order.stripePaymentIntentID)
+                } catch (cancelError: any) {
+                  req.payload.logger.warn(
+                    `Could not cancel in-app PaymentIntent for order ${order.id}: ${cancelError.message}`,
+                  )
+                  return Response.json(
+                    {
+                      error:
+                        'An in-app payment is still in progress. Finish or dismiss it, then try website checkout again.',
+                    },
+                    { status: 409 },
+                  )
+                }
+              }
+            } catch (error: any) {
+              req.payload.logger.warn(
+                `Could not inspect existing PaymentIntent for order ${order.id}: ${error.message}`,
+              )
+              if (error?.code !== 'resource_missing') {
+                return Response.json(
+                  { error: 'Unable to switch payment method. Please try again.' },
+                  { status: 409 },
+                )
+              }
+            }
+          }
+
+          // Reuse an unfinished Checkout Session instead of creating a second
+          // session for the same order.
+          if (order.stripeCheckoutSessionID) {
+            try {
+              const existingSession = await stripe.checkout.sessions.retrieve(
+                order.stripeCheckoutSessionID,
+              )
+              if (existingSession.status === 'complete') {
+                await payload.update({
+                  collection: 'orders',
+                  id: order.id,
+                  data: { status: 'paid' },
+                  req,
+                })
+                return Response.json({ url: null })
+              }
+              if (existingSession.status === 'open' && existingSession.url) {
+                return Response.json({ url: existingSession.url })
+              }
+            } catch (error: any) {
+              req.payload.logger.warn(
+                `Could not inspect existing Checkout Session for order ${order.id}: ${error.message}`,
+              )
+              if (error?.code !== 'resource_missing') {
+                return Response.json(
+                  { error: 'Unable to start website checkout. Please try again.' },
+                  { status: 409 },
+                )
+              }
+            }
+          }
 
           const session = await stripe.checkout.sessions.create({
             mode: 'payment',

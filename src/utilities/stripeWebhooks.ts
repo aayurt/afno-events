@@ -54,23 +54,36 @@ export async function paymentIntentSucceeded({ event, payload, req }: WebhookArg
   const paymentIntent = event.data.object as any
   const orderId = paymentIntent.metadata?.orderId
 
-  if (orderId) {
-    await payload.update({
-      collection: 'orders',
-      id: orderId,
-      data: {
-        status: 'paid',
-        stripePaymentIntentID: paymentIntent.id,
-      },
-      req,
-    })
-  }
+  if (!orderId) return
+
+  const order = await payload
+    .findByID({ collection: 'orders', id: orderId, depth: 0, req })
+    .catch(() => null)
+
+  // A duplicate or late event must never put a refunded, cancelled or already
+  // paid order back into the paid state.
+  if (!order || order.status !== 'pending') return
+
+  await payload.update({
+    collection: 'orders',
+    id: orderId,
+    data: {
+      status: 'paid',
+      stripePaymentIntentID: paymentIntent.id,
+    },
+    req,
+  })
 }
 
 export async function checkoutSessionCompleted({ event, payload, req }: WebhookArgs) {
   const session = event.data.object as any
   const orderId = session.metadata?.orderId
   const galleryAccessId = session.metadata?.galleryAccessId
+
+  // Delayed payment methods (for example bank debits) complete the session
+  // before the money arrives. Wait for checkout.session.async_payment_succeeded
+  // instead of issuing tickets for an unpaid session.
+  if (session.payment_status && session.payment_status !== 'paid') return
 
   if (galleryAccessId) {
     await payload.update({
@@ -113,6 +126,16 @@ export async function chargeRefunded({ event, payload, req }: WebhookArgs) {
   const charge = event.data.object as any
   const paymentIntentId = charge.payment_intent as string | undefined
   if (!paymentIntentId) return
+
+  // charge.refunded also fires for partial refunds. Only a full refund voids
+  // every ticket; a partial refund leaves the order and its tickets in place.
+  const isFullRefund =
+    charge.refunded === true ||
+    (charge.refunded === undefined &&
+      (typeof charge.amount_refunded !== 'number' ||
+        typeof charge.amount !== 'number' ||
+        charge.amount_refunded >= charge.amount))
+  if (!isFullRefund) return
 
   const { docs } = await payload.find({
     collection: 'orders',
