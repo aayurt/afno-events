@@ -18,30 +18,43 @@ export function EventCoverImage({
   alt,
   className,
   imgClassName,
+  fill = false,
+  flow = false,
 }: {
   src: string
   alt: string
   className?: string
   imgClassName?: string
+  /** True = crop the artwork to fill the box (poster card). False = show all of it. */
+  fill?: boolean
+  /** True = the image sets the box height (hero band), capped by imgClassName max-h. */
+  flow?: boolean
 }) {
   const [open, setOpen] = useState(false)
 
   return (
     <>
       <div className={className}>
-        <div className="relative h-full w-full">
+        <div className={flow ? 'relative w-full' : 'relative h-full w-full'}>
           <button
             type="button"
             onClick={() => setOpen(true)}
             aria-label="View cover image larger"
-            className="group pointer-events-none absolute inset-0 block"
+            className={cn(
+              'group block',
+              flow ? 'w-full' : 'pointer-events-none absolute inset-0',
+            )}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={src}
               alt={alt}
               className={cn(
-                'pointer-events-auto absolute inset-0 m-auto block max-h-full max-w-full cursor-zoom-in',
+                flow
+                  ? 'pointer-events-auto block h-auto w-full cursor-zoom-in object-contain'
+                  : fill
+                    ? 'pointer-events-auto absolute inset-0 h-full w-full object-cover cursor-zoom-in'
+                    : 'pointer-events-auto absolute inset-0 m-auto block max-h-full max-w-full cursor-zoom-in',
                 imgClassName,
               )}
             />

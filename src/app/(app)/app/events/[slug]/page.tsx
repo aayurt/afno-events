@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import configPromise from '@payload-config'
 import { getPayload } from 'payload'
-import { Calendar, MapPin, ArrowRight } from 'lucide-react'
+import { Calendar, Clock, MapPin, Ticket, ArrowRight } from 'lucide-react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Card, CardContent } from '@/components/ui/card'
@@ -115,6 +115,34 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
     approvedPhotos = photosResult.docs as any[]
   }
 
+  const availability = await getEventTierAvailability(payload, e.id).catch(() => [])
+  const stockTiers = availability.filter((a) => a.remaining !== null)
+  const allSoldOut = availability.length > 0 && availability.every((a) => a.remaining === 0)
+  const limitedTickets =
+    !allSoldOut &&
+    stockTiers.some((a) => {
+      const left = a.remaining ?? 0
+      const stock = a.totalStock ?? 0
+      return left > 0 && left <= Math.max(5, Math.ceil(stock * 0.2))
+    })
+
+  // Booking badge for the desktop header: mirrors the state the buy box shows.
+  const bookingBadge = soldElsewhere
+    ? null
+    : e.isBookable === false
+      ? { label: t('bookingPaused'), tone: 'muted' as const }
+      : allSoldOut
+        ? { label: 'Sold out', tone: 'danger' as const }
+        : limitedTickets
+          ? { label: 'Limited Tickets', tone: 'success' as const }
+          : { label: priceLabel === t('free') ? 'Free entry' : 'Booking open', tone: 'success' as const }
+
+  const venueText = e.location?.location || e.location?.mapLocation || null
+  const venueMapHref =
+    e.location?.latitude != null && e.location?.longitude != null
+      ? `https://www.google.com/maps/search/?api=1&query=${e.location.latitude},${e.location.longitude}`
+      : null
+
   return (
     <div className="min-h-screen bg-background">
       {/* Structured data: lets Google show date, venue and price in search. */}
@@ -122,11 +150,13 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
       />
-      <div className="relative h-[70svh] min-h-[360px] max-h-[560px] md:h-[620px] lg:h-[660px] md:max-h-[80svh] bg-muted overflow-hidden">
+      {/* Phones: poster hero band. The band height follows the poster, capped at 75svh,
+          so the artwork fits without empty bars. Tablets and up show the poster card on the left. */}
+      <div className="md:hidden relative w-full bg-muted overflow-hidden">
         {getCardImageUrl(e.coverImage) ? (
           <>
-            {/* Ambient backdrop: the artwork itself, blurred and overscaled, so the band is never empty
-                on wide screens without cropping the poster. */}
+            {/* Ambient backdrop: the artwork itself, blurred, fills any space when
+                a very tall poster hits the height cap. */}
             <img
               src={getCardImageUrl(e.coverImage)!}
               alt=""
@@ -135,25 +165,22 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
             />
             <div className="absolute inset-0 bg-background/20" />
 
-            {/* The whole poster, scaled to the band on every screen size. The bottom
-                padding on md+ keeps it clear of the fade where the content overlaps. */}
+            {/* The whole poster, full width, natural height up to 75svh. */}
             <EventCoverImage
               src={getCardImageUrl(e.coverImage)!}
               alt={e.title}
-              className="absolute inset-0 px-4 pt-16 pb-4 md:px-6 md:pt-6 md:pb-32"
-              imgClassName="poster-glow group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background"
+              flow
+              className="relative z-[1] w-full"
+              imgClassName="max-h-[75svh] poster-glow group-focus-visible:ring-2 group-focus-visible:ring-primary group-focus-visible:ring-offset-2 group-focus-visible:ring-offset-background"
             />
           </>
         ) : (
-          <div className="w-full h-full bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
+          <div className="w-full h-[50svh] min-h-[280px] bg-gradient-to-br from-primary/20 to-primary/5 flex items-center justify-center">
             <Calendar size={80} className="opacity-20" />
           </div>
         )}
-        {/* Fade only the bottom edge into the page on desktop, where the content overlaps.
-            On phones the poster fills the band, so it stays clear and clickable. */}
-        <div className="hidden md:block pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-background to-transparent" />
         {eventStatus && (
-          <div className="absolute top-6 left-6 z-10">
+          <div className="absolute top-4 left-4 z-10">
             <span className={`text-xs font-semibold px-3 py-1 rounded-full backdrop-blur-sm ${
               eventStatus === 'live'
                 ? 'bg-red-500 text-white animate-pulse'
@@ -165,12 +192,199 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
             </span>
           </div>
         )}
-        <div className="absolute top-6 right-6 z-10">
+        <div className="absolute top-4 right-4 z-10">
           <FavoriteButton eventId={e.id} />
         </div>
       </div>
 
-      <div className="container relative z-10 pb-28 lg:pb-12 md:-mt-32">
+      {/* Event details. Phones show this under the poster band; tablets and up show
+          it in the right column beside the poster card. */}
+      <section className="md:border-b md:border-border md:bg-gradient-to-b md:from-alpine-50/60 md:to-background dark:md:from-slate-900 dark:md:to-background">
+        <div className="container pt-6 pb-4 md:pt-8 md:pb-10 lg:pt-10 lg:pb-12">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 xl:gap-14 items-start">
+            {/* Poster card */}
+            <div className="hidden md:block md:col-span-5">
+              <div className="relative aspect-[4/5] max-h-[620px] w-full overflow-hidden rounded-[16px] border border-alpine-500/25 bg-muted shadow-card">
+                {getCardImageUrl(e.coverImage) ? (
+                  <EventCoverImage
+                    src={getCardImageUrl(e.coverImage)!}
+                    alt={e.title}
+                    fill
+                    className="absolute inset-0"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/20 to-primary/5">
+                    <Calendar size={80} className="opacity-20" />
+                  </div>
+                )}
+                {/* Bottom shade so the date, time and venue read on any poster. */}
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
+                <div className="pointer-events-none absolute inset-x-4 bottom-4 space-y-1.5 text-white">
+                  {start && (
+                    <p className="text-xs font-bold uppercase tracking-wider">
+                      {new Date(start).toLocaleDateString('en-GB', {
+                        weekday: 'short',
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                        ...(e.timezone ? { timeZone: e.timezone } : {}),
+                      })}
+                    </p>
+                  )}
+                  {start && (
+                    <p className="text-sm font-medium">
+                      {formatEventTime(e.startDatetime, e.timezone, { withAbbr: true })}
+                      {e.endDatetime
+                        ? ` – ${formatEventTime(e.endDatetime, e.timezone, { withAbbr: true })}`
+                        : ' onwards'}
+                    </p>
+                  )}
+                  {venueText && (
+                    <p className="flex items-start gap-1.5 text-xs leading-snug">
+                      <MapPin size={13} className="mt-0.5 shrink-0" />
+                      <span className="line-clamp-2">{venueText}</span>
+                    </p>
+                  )}
+                </div>
+                {eventStatus && (
+                  <div className="absolute left-4 top-4 z-10">
+                    <EventStatusBadge
+                      status={eventStatus}
+                      labels={{ live: t('live'), upcoming: t('upcoming'), past: t('past') }}
+                    />
+                  </div>
+                )}
+                <div className="absolute right-4 top-4 z-10">
+                  <FavoriteButton eventId={e.id} />
+                </div>
+              </div>
+            </div>
+
+            {/* Details */}
+            <div className="col-span-1 md:col-span-7 flex min-w-0 flex-col">
+              {e.tags && e.tags.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {e.tags.map((tag: string) => (
+                    <Link key={tag} href={`/app/events?tag=${tag}`}>
+                      <span className="inline-block rounded-full border border-alpine-500/30 bg-background/60 px-3 py-1 text-[11px] font-mono uppercase tracking-wider text-foreground/80 transition-colors hover:bg-alpine-50 dark:hover:bg-slate-800">
+                        {tag}
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+
+              <h1 className="mt-4 text-3xl lg:text-4xl xl:text-5xl font-black tracking-tight text-foreground text-balance leading-[1.08]">
+                {e.title}
+              </h1>
+
+              <div className="mt-5 flex flex-wrap items-center gap-2">
+                {bookingBadge && (
+                  <span
+                    className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${
+                      bookingBadge.tone === 'danger'
+                        ? 'border-destructive/30 bg-destructive/10 text-destructive'
+                        : bookingBadge.tone === 'muted'
+                          ? 'border-border bg-muted text-muted-foreground'
+                          : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                    }`}
+                  >
+                    {bookingBadge.label}
+                  </span>
+                )}
+                {e.startDatetime && (
+                  <CountdownChip startDatetime={e.startDatetime} endDatetime={e.endDatetime} />
+                )}
+              </div>
+
+              <ul className="mt-6 space-y-3 text-sm lg:text-base">
+                {e.startDatetime && (
+                  <li className="flex items-start gap-3">
+                    <Calendar size={18} className="mt-0.5 shrink-0 text-alpine-600" />
+                    <span className="font-medium text-foreground">
+                      {start
+                        ? new Date(start).toLocaleDateString('en-GB', {
+                            weekday: 'short',
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                            ...(e.timezone ? { timeZone: e.timezone } : {}),
+                          })
+                        : t('tbd')}
+                    </span>
+                  </li>
+                )}
+                {e.startDatetime && (
+                  <li className="flex items-start gap-3">
+                    <Clock size={18} className="mt-0.5 shrink-0 text-alpine-600" />
+                    <span className="font-medium text-foreground">
+                      {formatEventTime(e.startDatetime, e.timezone, { withAbbr: true })}
+                      {e.endDatetime
+                        ? ` – ${formatEventTime(e.endDatetime, e.timezone, { withAbbr: true })}`
+                        : ' onwards'}
+                    </span>
+                  </li>
+                )}
+                {venueText && (
+                  <li className="flex items-start gap-3">
+                    <MapPin size={18} className="mt-0.5 shrink-0 text-alpine-600" />
+                    {venueMapHref ? (
+                      <a
+                        href={venueMapHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium text-foreground underline decoration-alpine-500/40 underline-offset-4 hover:text-alpine-600"
+                      >
+                        {venueText}
+                      </a>
+                    ) : (
+                      <span className="font-medium text-foreground">{venueText}</span>
+                    )}
+                  </li>
+                )}
+                <li className="flex items-start gap-3">
+                  <Ticket size={18} className="mt-0.5 shrink-0 text-alpine-600" />
+                  <span className="font-medium text-foreground">
+                    {priceLabel}
+                    {soldElsewhere && soldElsewhereHost ? ` · ${soldElsewhereHost}` : ''}
+                  </span>
+                </li>
+              </ul>
+
+              <div className="mt-7">
+                {e.isBookable === false && !soldElsewhere ? (
+                  <Button
+                    size="lg"
+                    disabled
+                    className="rounded-full px-8 h-12 font-mono text-xs uppercase tracking-wider"
+                  >
+                    {t('bookingPaused')}
+                  </Button>
+                ) : (
+                  <a href="#ticket-card">
+                    <Button
+                      size="lg"
+                      className="rounded-full px-8 h-12 bg-alpine-600 hover:bg-alpine-700 text-white font-mono text-xs uppercase tracking-wider shadow-sm"
+                    >
+                      {allSoldOut ? 'Sold out' : soldElsewhere ? 'Get Tickets' : t('getTickets')}
+                    </Button>
+                  </a>
+                )}
+              </div>
+
+              {e.description && (
+                <div className="mt-8 rounded-[8px] bg-alpine-50/60 dark:bg-slate-900 border border-alpine-500/25 p-5 sm:p-6 shadow-card">
+                  <p className="text-muted-foreground text-sm sm:text-base leading-relaxed whitespace-pre-line font-normal">
+                    {e.description}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="container relative z-10 pb-28 lg:pb-12">
         {/* Mobile sticky buy bar */}
         <div className="lg:hidden fixed bottom-16 inset-x-0 z-40 border-t border-alpine-500/30 bg-background/95 backdrop-blur px-4 py-3 flex items-center gap-3 shadow-lg">
           <div className="flex-1 min-w-0">
@@ -185,105 +399,8 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
             </Button>
           </a>
         </div>
-        <div className="h-20 lg:hidden" aria-hidden="true" />
-
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-10">
-            {e.tags && e.tags.length > 0 && (
-              <div className="flex gap-2 flex-wrap">
-                {e.tags.map((t: string) => (
-                  <Link key={t} href={`/app/events?tag=${t}`}>
-                    <span className="text-xs font-mono uppercase tracking-wider bg-alpine-50 text-alpine-600 border border-alpine-500/25 px-2.5 py-1 rounded-[4px] hover:bg-alpine-100 transition-colors cursor-pointer">
-                      {t}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            )}
-
-            <div>
-              <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight text-foreground text-balance leading-[1.08] drop-shadow-sm">
-                {e.title}
-              </h1>
-              {e.description && (
-                <div className="mt-6 rounded-[8px] bg-alpine-50/60 dark:bg-slate-900 border border-alpine-500/25 p-5 sm:p-6 shadow-card">
-                  <p className="text-muted-foreground text-sm sm:text-base leading-relaxed whitespace-pre-line font-normal">
-                    {e.description}
-                  </p>
-                </div>
-              )}
-              {e.startDatetime && (
-                <div className="mt-6">
-                  <CountdownChip
-                    startDatetime={e.startDatetime}
-                    endDatetime={e.endDatetime}
-                  />
-                </div>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="rounded-[8px] border border-alpine-500/25 bg-alpine-50/50 dark:bg-slate-900 p-4 flex flex-col justify-between shadow-card">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">{t('dateTime')}</div>
-                <div className="mt-2">
-                  <div className="font-semibold text-base sm:text-lg leading-tight text-foreground">
-                    {start
-                      ? new Date(start).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-                      : t('tbd')}
-                  </div>
-                  {start && (
-                    <div className="text-xs text-muted-foreground font-mono mt-0.5">
-                      {formatEventTime(e.startDatetime, e.timezone, { withAbbr: true })}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {e.location?.location && (
-                <div className="rounded-[8px] border border-alpine-500/25 bg-alpine-50/50 dark:bg-slate-900 p-4 flex flex-col justify-between shadow-card">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">{t('venue')}</div>
-                  <div className="mt-2">
-                    <div className="font-semibold text-base sm:text-lg leading-tight text-foreground truncate" title={e.location.location}>
-                      {e.location.location.split(',')[0]}
-                    </div>
-                    <div className="text-xs text-muted-foreground truncate mt-0.5">
-                      {e.location.location.split(',')[1] || 'UK'}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {tenant && (
-                <div className="rounded-[8px] border border-alpine-500/25 bg-alpine-50/50 dark:bg-slate-900 p-4 flex flex-col justify-between shadow-card">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">{t('organiser')}</div>
-                  <div className="mt-2">
-                    <div className="font-semibold text-base sm:text-lg leading-tight text-foreground truncate" title={tenant.name}>
-                      {tenant.name}
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-0.5 font-mono">Verified Promoter</div>
-                  </div>
-                </div>
-              )}
-
-              <div className="rounded-[8px] border border-alpine-500/25 bg-alpine-50/50 dark:bg-slate-900 p-4 flex flex-col justify-between shadow-card">
-                <div className="text-[10px] font-mono uppercase tracking-wider text-muted-foreground">{t('price')}</div>
-                <div className="mt-2">
-                  <div className="font-bold text-lg sm:text-xl leading-tight text-alpine-600 font-mono">
-                    {priceLabel}
-                  </div>
-                  <div className="text-xs text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
-                    {soldElsewhere
-                      ? soldElsewhereHost
-                        ? `Tickets on ${soldElsewhereHost}`
-                        : 'Tickets sold elsewhere'
-                      : e.isBookable !== false
-                        ? 'Booking Open'
-                        : 'Announcement'}
-                  </div>
-                </div>
-              </div>
-            </div>
-
             <div className="border-t border-border pt-8">
               <div className="flex items-center justify-between gap-3 flex-wrap mb-4">
                 <h2 className="text-xl font-bold tracking-tight">{t('dateTime')}</h2>
@@ -454,7 +571,7 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
           </div>
 
           <div className="lg:col-span-1">
-            <div className="sticky top-24" id="ticket-card">
+            <div className="sticky top-24 scroll-mt-24" id="ticket-card">
               <div className="rounded-[10px] border border-alpine-500/35 bg-alpine-50/70 dark:bg-slate-900 shadow-card p-6 space-y-6">
                 <div>
                   <p className="text-xs font-mono uppercase tracking-wider text-muted-foreground">{t('price')}</p>
@@ -463,10 +580,7 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
                   </p>
                 </div>
 
-                <TicketPurchase
-                  event={e}
-                  availability={await getEventTierAvailability(payload, e.id).catch(() => [])}
-                />
+                <TicketPurchase event={e} availability={availability} />
               </div>
             </div>
           </div>
@@ -476,29 +590,43 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
       {relatedEvents.length > 0 && (
         <section className="border-t border-border mt-16 pt-12">
           <div className="container">
-            <div className="flex items-center justify-between mb-8">
-              <h2 className="text-2xl font-extrabold tracking-tight">{t('moreFromOrganiser')}</h2>
+            <div className="flex items-center justify-between gap-4 mb-8">
+              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">{t('moreFromOrganiser')}</h2>
               {tenantSlug && (
-                <Link href={`/app/organisers/${tenantSlug}`}>
-                  <Button variant="ghost" size="sm" className="gap-1 text-primary">
-                    {t('viewAll')} <ArrowRight size={16} />
-                  </Button>
+                <Link
+                  href={`/app/organisers/${tenantSlug}`}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-foreground hover:text-alpine-600 transition-colors whitespace-nowrap"
+                >
+                  {t('viewAll')} <ArrowRight size={16} />
                 </Link>
               )}
             </div>
-            <div className="flex gap-5 overflow-x-auto pb-2 -mx-4 px-4 snap-x snap-mandatory">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {relatedEvents.map((ev: any) => {
                 const rStart = ev.startDatetime ? new Date(ev.startDatetime) : null
-                const rMonth = rStart ? rStart.toLocaleString('en-US', { month: 'short' }).toUpperCase() : ''
-                const rDay = rStart ? rStart.getDate() : ''
+                const rTz = ev.timezone ? { timeZone: ev.timezone } : {}
+                const rMonth = rStart ? rStart.toLocaleString('en-US', { month: 'short', ...rTz }).toUpperCase() : ''
+                const rDay = rStart ? rStart.toLocaleDateString('en-GB', { day: 'numeric', ...rTz }) : ''
+                const rDate = rStart
+                  ? `${rStart.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...rTz })} · ${formatEventTime(ev.startDatetime, ev.timezone, { withAbbr: true })}`
+                  : ''
+                const rTag = (Array.isArray(ev.tags) && ev.tags[0]
+                  ? String(ev.tags[0]).replace(/-/g, ' ')
+                  : 'Event'
+                ).toUpperCase()
+                const rPriceRaw = eventPriceLabel(ev.pricing as any)
+                const rPrice = rPriceRaw === 'Free' ? t('free') : rPriceRaw
                 return (
-                <Link
-                  key={ev.id}
-                  href={`/app/events/${ev.slug || ev.id}`}
-                  className="w-60 shrink-0 snap-start group"
-                >
-                  <Card className="overflow-hidden hover:shadow-xl transition-all border-border rounded-2xl h-full flex flex-col">
-                    <div className="aspect-[16/10] bg-muted relative overflow-hidden shrink-0">
+                  <div
+                    key={ev.id}
+                    className="group relative flex flex-col overflow-hidden rounded-2xl border border-border bg-background shadow-card transition-shadow hover:shadow-xl"
+                  >
+                    <Link
+                      href={`/app/events/${ev.slug || ev.id}`}
+                      aria-label={ev.title}
+                      className="absolute inset-0 z-10"
+                    />
+                    <div className="relative aspect-[4/5] w-full overflow-hidden bg-muted shrink-0">
                       {getCardImageUrl(ev.coverImage) ? (
                         <img
                           src={getCardImageUrl(ev.coverImage)!}
@@ -510,32 +638,46 @@ export default async function EventDetailPage({ params: paramsPromise }: Args) {
                           <Calendar size={40} className="opacity-20" />
                         </div>
                       )}
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
-                      <div className="absolute top-2 left-2">
-                        <EventStatusBadge
-                          status={getEventStatus(ev.startDatetime, ev.endDatetime)}
-                          labels={{ live: t('live'), upcoming: t('upcoming'), past: t('past') }}
-                        />
-                      </div>
                       {rStart && (
-                        <div className="absolute bottom-2 left-2 bg-white rounded-lg px-2 py-1 text-center leading-tight">
-                          <div className="text-[9px] font-extrabold uppercase tracking-wide text-primary">{rMonth}</div>
-                          <div className="text-sm font-extrabold text-foreground">{rDay}</div>
+                        <div className="absolute top-3 left-3 z-[1] rounded-xl bg-white dark:bg-slate-900 px-2.5 py-1.5 text-center leading-none shadow-md">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-alpine-600">{rMonth}</div>
+                          <div className="mt-0.5 text-lg font-extrabold text-foreground">{rDay}</div>
                         </div>
                       )}
                     </div>
-                    <CardContent className="p-4 flex-1 flex flex-col justify-between">
-                      <h3 className="font-bold tracking-tight group-hover:text-primary transition-colors line-clamp-2">
+                    <div className="absolute top-3 right-3 z-20">
+                      <FavoriteButton
+                        eventId={ev.id}
+                        className="h-9 w-9 bg-white/95 text-foreground shadow-md backdrop-blur-none hover:bg-white dark:bg-slate-900/90 dark:text-white dark:hover:bg-slate-900"
+                      />
+                    </div>
+                    <div className="flex flex-1 flex-col p-4 sm:p-5">
+                      <p className="text-[11px] font-mono uppercase tracking-wider text-muted-foreground">{rTag}</p>
+                      <h3 className="mt-1.5 text-lg font-bold leading-snug tracking-tight text-foreground line-clamp-2 transition-colors group-hover:text-alpine-600">
                         {ev.title}
                       </h3>
-                      {ev.location?.location && (
-                        <p className="text-xs text-muted-foreground flex items-center gap-1 mt-2 truncate">
-                          <MapPin size={12} /> {ev.location.location}
+                      {rDate && (
+                        <p className="mt-3 flex items-center gap-2 text-xs sm:text-sm text-muted-foreground">
+                          <Calendar size={15} className="shrink-0 text-alpine-600" />
+                          <span className="truncate">{rDate}</span>
                         </p>
                       )}
-                    </CardContent>
-                  </Card>
-                </Link>
+                      {ev.location?.location && (
+                        <p className="mt-1.5 flex items-center gap-2 text-xs sm:text-sm text-muted-foreground">
+                          <MapPin size={15} className="shrink-0 text-alpine-600" />
+                          <span className="truncate">{ev.location.location}</span>
+                        </p>
+                      )}
+                      <div className="mt-auto">
+                        <div className="mt-5 flex items-center justify-between gap-3 border-t border-border pt-4">
+                          <span className="text-sm sm:text-base font-bold text-foreground">{rPrice}</span>
+                          <span className="inline-flex items-center rounded-full bg-alpine-600 px-4 py-2 text-[11px] font-mono font-semibold uppercase tracking-wider text-white shadow-sm transition-colors group-hover:bg-alpine-700">
+                            {t('getTickets')}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
                 )
               })}
             </div>
