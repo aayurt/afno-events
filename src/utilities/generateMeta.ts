@@ -31,7 +31,7 @@ export const generateMeta = async (args: {
   // Shared links need a line of text. An empty one leaves a bare card.
   const description =
     doc?.meta?.description ||
-    'Find events near you and book tickets in seconds on Afno Events.'
+    'Find Nepali events, concerts, festivals and community gatherings near you and book tickets in seconds on Afno Events.'
 
   return {
     description,

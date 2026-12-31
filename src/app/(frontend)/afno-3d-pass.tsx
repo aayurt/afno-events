@@ -260,7 +260,7 @@ export function Afno3DPass() {
       {/* Controls Bar: Tiers and Flip Pass */}
       <div className="flex flex-wrap items-center justify-center gap-3 mb-5 z-20">
         {/* Tier Selector Pills with Light & Dark Mode adaptation */}
-        <div className="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700/80 shadow-md">
+        <div className="inline-flex p-1 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 shadow-md">
           {Object.entries(TIER_CONFIG).map(([key, item]) => (
             <button
               key={key}

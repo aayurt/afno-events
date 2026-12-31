@@ -9,6 +9,17 @@ import { SearchIcon, ExternalLink, Menu, X, Building2, ChevronRight, Sun, Moon }
 import { Button } from '@/components/ui/button'
 import { useTheme } from '@/providers/Theme'
 
+const defaultNavLinks = [
+  { label: 'Events', href: '/app/events' },
+  { label: 'Host an Event', href: '/organiser' },
+  { label: 'Contact', href: '/contact' },
+]
+
+const getNavItemHref = (link: any) =>
+  link?.type === 'reference' && typeof link?.reference?.value === 'object' && (link.reference.value as any)?.slug
+    ? `${link.reference?.relationTo !== 'pages' ? `/${link.reference?.relationTo}` : ''}/${(link.reference.value as any).slug}`
+    : link?.url || '/'
+
 export const HeaderNav: React.FC<{ data: HeaderType }> = ({ data }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const pathname = usePathname()
@@ -70,16 +81,33 @@ export const HeaderNav: React.FC<{ data: HeaderType }> = ({ data }) => {
     <div className="flex items-center">
       {/* Desktop Navigation */}
       <nav className="hidden md:flex gap-4 lg:gap-6 items-center">
-        {navItems.map(({ link }, i) => {
-          return (
-            <CMSLink
-              key={i}
-              {...link}
-              appearance="link"
-              className="text-sm font-medium text-primary hover:text-primary/80 transition-colors"
-            />
-          )
-        })}
+        {defaultNavLinks.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="text-sm font-medium text-primary hover:text-primary/80 transition-colors"
+          >
+            {item.label}
+          </Link>
+        ))}
+        {navItems
+          .filter(({ link }) => !defaultNavLinks.some((d) => d.href === getNavItemHref(link)))
+          .map(({ link }, i) => {
+            return (
+              <CMSLink
+                key={i}
+                {...link}
+                appearance="link"
+                className="text-sm font-medium text-primary hover:text-primary/80 transition-colors"
+              />
+            )
+          })}
+        <Link
+          href="/app/auth/login"
+          className="text-sm font-medium text-primary hover:text-primary/80 transition-colors"
+        >
+          Sign In
+        </Link>
         <Link
           href="/search"
           className="p-2 rounded-full text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
@@ -103,7 +131,7 @@ export const HeaderNav: React.FC<{ data: HeaderType }> = ({ data }) => {
         </button>
         <Link
           href="/app"
-          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shadow-xs"
+          className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-full bg-primary text-white hover:bg-primary/90 transition-colors shadow-xs"
         >
           <ExternalLink size={14} />
           Web App
@@ -135,7 +163,7 @@ export const HeaderNav: React.FC<{ data: HeaderType }> = ({ data }) => {
 
         <Link
           href="/app"
-          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-full bg-primary text-primary-foreground hover:bg-primary/90 transition-colors shrink-0"
+          className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold rounded-full bg-primary text-white hover:bg-primary/90 transition-colors shrink-0"
         >
           <ExternalLink size={12} />
           <span>App</span>
@@ -166,40 +194,47 @@ export const HeaderNav: React.FC<{ data: HeaderType }> = ({ data }) => {
           {/* Menu Card Dropdown */}
           <div className="absolute top-full left-0 right-0 p-4 bg-card/95 backdrop-blur-md border-b border-border shadow-2xl z-50 md:hidden flex flex-col space-y-3 animate-in fade-in slide-in-from-top-2 duration-150">
             <div className="flex flex-col divide-y divide-border/60">
-              {navItems.map(({ link }, i) => {
-                const href =
-                  link.type === 'reference' && typeof link.reference?.value === 'object' && (link.reference.value as any)?.slug
-                    ? `${link.reference?.relationTo !== 'pages' ? `/${link.reference?.relationTo}` : ''}/${(link.reference.value as any).slug}`
-                    : link.url || '/'
+              {[
+                ...defaultNavLinks,
+                ...navItems.map(({ link }) => ({ label: link?.label || '', href: getNavItemHref(link) })),
+              ]
+                .filter((item, i, arr) => item.href && arr.findIndex((x) => x.href === item.href) === i)
+                .map((item, i) => {
+                  const isOrganiser = item.href === '/organiser' || item.label.toLowerCase().includes('organis')
 
-                const isOrganiser = href === '/organiser' || link?.label?.toLowerCase().includes('organis')
-
-                return (
-                  <Link
-                    key={i}
-                    href={href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className={`flex items-center justify-between py-3.5 px-3 rounded-xl transition-colors ${
-                      isOrganiser
-                        ? 'bg-primary/10 text-primary font-bold my-1'
-                        : 'text-foreground hover:bg-muted/50 font-medium text-sm'
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      {isOrganiser && <Building2 size={18} className="text-primary" />}
-                      <span>{link.label}</span>
-                    </span>
-                    <ChevronRight size={16} className="text-muted-foreground/60" />
-                  </Link>
-                )
-              })}
+                  return (
+                    <Link
+                      key={i}
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      className={`flex items-center justify-between py-3.5 px-3 rounded-xl transition-colors ${
+                        isOrganiser
+                          ? 'bg-alpine-50 text-primary font-bold my-1'
+                          : 'text-foreground hover:bg-muted/50 font-medium text-sm'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5">
+                        {isOrganiser && <Building2 size={18} className="text-primary" />}
+                        <span>{item.label}</span>
+                      </span>
+                      <ChevronRight size={16} className="text-muted-foreground/60" />
+                    </Link>
+                  )
+                })}
             </div>
 
             <div className="pt-2 border-t border-border flex flex-col gap-2">
               <Link
+                href="/app/auth/login"
+                onClick={() => setMobileMenuOpen(false)}
+                className="w-full flex items-center justify-center gap-2 h-11 rounded-xl border border-border bg-card text-foreground font-semibold text-sm"
+              >
+                Sign In
+              </Link>
+              <Link
                 href="/app"
                 onClick={() => setMobileMenuOpen(false)}
-                className="w-full flex items-center justify-center gap-2 h-11 rounded-xl bg-primary text-primary-foreground font-bold text-sm shadow-sm"
+                className="w-full flex items-center justify-center gap-2 h-11 rounded-xl bg-primary text-white font-bold text-sm shadow-sm"
               >
                 <ExternalLink size={15} />
                 Explore Web App

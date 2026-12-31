@@ -10,6 +10,8 @@ import { cn } from '@/utilities/ui'
 type Props = {
   eventId: number | string
   className?: string
+  /** 'icon' = round heart button for the poster. 'pill' = labelled Save button for the header. */
+  variant?: 'icon' | 'pill'
 }
 
 /**
@@ -17,7 +19,7 @@ type Props = {
  * mount and creates/deletes via the Payload Favorites API on click. Redirects
  * to login when a signed-out user taps it.
  */
-export function FavoriteButton({ eventId, className }: Props) {
+export function FavoriteButton({ eventId, className, variant = 'icon' }: Props) {
   const t = useScopedI18n('eventDetail')
   const router = useRouter()
   const [isFav, setIsFav] = useState(false)
@@ -95,6 +97,32 @@ export function FavoriteButton({ eventId, className }: Props) {
   }, [eventId, isFav, favId, saving, router])
 
   const label = isFav ? t('saved') : t('save')
+
+  if (variant === 'pill') {
+    return (
+      <button
+        type="button"
+        onClick={toggle}
+        disabled={!ready || saving}
+        title={label}
+        aria-label={label}
+        aria-pressed={isFav}
+        className={cn(
+          'inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-background px-5',
+          'text-sm font-semibold text-foreground transition-colors hover:bg-muted',
+          'disabled:cursor-default disabled:opacity-60',
+          className,
+        )}
+      >
+        {saving ? (
+          <Loader2 size={18} className="animate-spin" />
+        ) : (
+          <Heart size={18} className={isFav ? 'fill-red-500 text-red-500' : ''} />
+        )}
+        {label}
+      </button>
+    )
+  }
 
   return (
     <button

@@ -43,8 +43,26 @@ export default async function AppRootLayout({ children }: { children: React.Reac
 
 export const metadata: Metadata = {
   metadataBase: new URL(getServerSideURL()),
-  openGraph: mergeOpenGraph(),
+  title: 'Afno Events | Nepali Events in the UK',
+  description:
+    'Find Nepali events, concerts, festivals and community gatherings near you and book tickets in seconds on Afno Events.',
+  keywords: [
+    'Nepali events',
+    'Nepali events UK',
+    'Nepali concerts',
+    'Nepali festivals',
+    'Nepali community events',
+    'Afno Events',
+  ],
+  openGraph: mergeOpenGraph({
+    title: 'Afno Events | Nepali Events in the UK',
+    description:
+      'Find Nepali events, concerts, festivals and community gatherings near you and book tickets in seconds on Afno Events.',
+  }),
   twitter: {
     card: 'summary_large_image',
+    title: 'Afno Events | Nepali Events in the UK',
+    description:
+      'Find Nepali events, concerts, festivals and community gatherings near you and book tickets in seconds on Afno Events.',
   },
 }

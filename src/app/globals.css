@@ -237,3 +237,121 @@ html[data-theme='dark'],
 html[data-theme='light'] {
   opacity: initial;
 }
+
+/* Apple-style staggered fade-in on scroll (used by <Reveal />) */
+[data-component-list*="StaggeredFadeIn"] {
+  --staggered-delay: 0.15;
+  --staggered-opacity-duration: 0.9;
+  --staggered-translate-y: 30px;
+  --staggered-translate-y-duration: 0.7;
+}
+
+[data-component-list*="StaggeredFadeIn"][data-reveal="block"] {
+  opacity: 0;
+  transform: translate3d(0, var(--staggered-translate-y), 0);
+  transition:
+    opacity calc(var(--staggered-opacity-duration) * 1s) cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform calc(var(--staggered-translate-y-duration) * 1s) cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition-delay: calc(var(--staggered-delay) * var(--staggered-offset, 0) * 1s);
+  will-change: opacity, transform;
+}
+
+[data-component-list*="StaggeredFadeIn"][data-reveal="stagger"] > * {
+  opacity: 0;
+  transform: translate3d(0, var(--staggered-translate-y), 0);
+  transition:
+    opacity calc(var(--staggered-opacity-duration) * 1s) cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform calc(var(--staggered-translate-y-duration) * 1s) cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition-delay: calc(var(--staggered-delay) * (var(--staggered-offset, 0) + var(--staggered-index, 0)) * 1s);
+  will-change: opacity, transform;
+}
+
+/* Child order sets the stagger step. */
+[data-component-list*="StaggeredFadeIn"][data-reveal="stagger"] > :nth-child(1) { --staggered-index: 0; }
+[data-component-list*="StaggeredFadeIn"][data-reveal="stagger"] > :nth-child(2) { --staggered-index: 1; }
+[data-component-list*="StaggeredFadeIn"][data-reveal="stagger"] > :nth-child(3) { --staggered-index: 2; }
+[data-component-list*="StaggeredFadeIn"][data-reveal="stagger"] > :nth-child(4) { --staggered-index: 3; }
+[data-component-list*="StaggeredFadeIn"][data-reveal="stagger"] > :nth-child(5) { --staggered-index: 4; }
+[data-component-list*="StaggeredFadeIn"][data-reveal="stagger"] > :nth-child(6) { --staggered-index: 5; }
+[data-component-list*="StaggeredFadeIn"][data-reveal="stagger"] > :nth-child(7) { --staggered-index: 6; }
+[data-component-list*="StaggeredFadeIn"][data-reveal="stagger"] > :nth-child(8) { --staggered-index: 7; }
+[data-component-list*="StaggeredFadeIn"][data-reveal="stagger"] > :nth-child(9) { --staggered-index: 8; }
+[data-component-list*="StaggeredFadeIn"][data-reveal="stagger"] > :nth-child(10) { --staggered-index: 9; }
+[data-component-list*="StaggeredFadeIn"][data-reveal="stagger"] > :nth-child(11) { --staggered-index: 10; }
+[data-component-list*="StaggeredFadeIn"][data-reveal="stagger"] > :nth-child(12) { --staggered-index: 11; }
+
+/* Visible state. Use transform: none (not translate 0) so the block is not left
+   as a containing block for fixed-position children such as modals. */
+[data-component-list*="StaggeredFadeIn"][data-reveal="block"][data-visible="true"] {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+[data-component-list*="StaggeredFadeIn"][data-reveal="stagger"][data-visible="true"] > * {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-component-list*="StaggeredFadeIn"][data-reveal="block"],
+  [data-component-list*="StaggeredFadeIn"][data-reveal="stagger"] > * {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* Sweep + glow on the word "Community" in the hero headline */
+.community-red {
+  position: relative;
+  display: inline-block;
+  color: transparent;
+  background: linear-gradient(
+    105deg,
+    #9f1239 0%,
+    #e11d48 26%,
+    #fb7185 43%,
+    #ffe4e6 50%,
+    #fb7185 57%,
+    #e11d48 76%,
+    #be123c 100%
+  );
+  background-size: 240% 100%;
+  background-position: 130% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation:
+    red-sweep-stop 10.2s cubic-bezier(0.22, 1, 0.36, 1) infinite,
+    glow-red-light 3s ease-in-out infinite;
+}
+
+@keyframes red-sweep-stop {
+  0% {
+    background-position: 130% 0;
+  }
+  52% {
+    background-position: -160% 0;
+  }
+  100% {
+    background-position: -160% 0;
+  }
+}
+
+@keyframes glow-red-light {
+  0%, 100% {
+    filter: drop-shadow(0 -3px 6px rgba(225, 29, 72, 0.16));
+  }
+  50% {
+    filter: drop-shadow(0 4px 8px rgba(244, 63, 94, 0.22));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .community-red {
+    animation: none;
+    background-position: -30% 0;
+    filter: drop-shadow(0 2px 4px rgba(225, 29, 72, 0.16));
+  }
+}

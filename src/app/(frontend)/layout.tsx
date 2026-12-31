@@ -25,6 +25,19 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <InitTheme />
         <link href="/favicon.ico" rel="icon" sizes="32x32" />
         <meta name="google-site-verification" content="yhWfPdIn6hZarHx0HV28TsN-hjjXvAY0QKmxMTUOeXg" />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              '@context': 'https://schema.org',
+              '@type': 'Organization',
+              name: 'Afno Events',
+              url: getServerSideURL(),
+              description:
+                'Afno Events helps people find Nepali events, concerts, festivals and community gatherings and book tickets.',
+            }),
+          }}
+        />
         {/* <link href="/favicon.svg" rel="icon" type="image/svg+xml" /> */}
       </head>
       <body>

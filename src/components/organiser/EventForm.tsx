@@ -11,10 +11,14 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent } from '@/components/ui/card'
 import { VenueMapPicker, VenueLocation } from './VenueMapPicker'
+import { RichTextEditor } from './RichTextEditor'
 import { displayPriceRange, isDerivedPriceRange } from '@/utilities/pricing'
 import {
   AlertCircle,
+  ArrowLeft,
+  ArrowRight,
   Calendar,
+  Check,
   CheckCircle2,
   Circle,
   Clock,
@@ -32,6 +36,13 @@ import {
   Trash2,
   UploadCloud,
 } from 'lucide-react'
+
+const FORM_STEPS = [
+  { id: 1, label: 'Basics' },
+  { id: 2, label: 'Media & Poster' },
+  { id: 3, label: 'When & Where' },
+  { id: 4, label: 'Tickets & Publish' },
+]
 
 type TicketTier = {
   name: string
@@ -80,6 +91,8 @@ type Props = {
   isTenantVerified?: boolean
   /** Replaces the "account pending verification" notice, e.g. for moderators. */
   statusNotice?: string
+  /** Show the 4-step wizard layout (used on the create page). */
+  stepper?: boolean
 }
 
 export function EventForm({
@@ -88,7 +101,10 @@ export function EventForm({
   submitLabel,
   isTenantVerified = true,
   statusNotice,
+  stepper = false,
 }: Props) {
+  const [step, setStep] = useState(1)
+  const showStep = (n: number) => !stepper || step === n
   const router = useRouter()
   const [title, setTitle] = useState(initial?.title || '')
   const [description, setDescription] = useState(initial?.description || '')
@@ -567,11 +583,70 @@ export function EventForm({
   const readyCount = readinessChecks.filter((c) => c.complete).length
 
   return (
-    <form onSubmit={handleSubmit} className="w-full">
+    <form
+      onSubmit={(e) => {
+        if (stepper && step < FORM_STEPS.length) {
+          e.preventDefault()
+          setStep(step + 1)
+          return
+        }
+        handleSubmit(e)
+      }}
+      className="w-full"
+    >
       {error && (
         <div className="mb-6 p-3.5 rounded-[4px] bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs font-mono font-medium flex items-center gap-2">
           <AlertCircle size={15} className="shrink-0" />
           <span>{error}</span>
+        </div>
+      )}
+
+      {stepper && (
+        <div className="mb-6 rounded-[6px] border border-alpine-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-4 py-3.5 shadow-card">
+          <ol className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-0">
+            {FORM_STEPS.map((s, i) => {
+              const done = step > s.id
+              const current = step === s.id
+              return (
+                <li key={s.id} className="flex items-center gap-2 sm:flex-1 sm:last:flex-none">
+                  <button
+                    type="button"
+                    onClick={() => done && setStep(s.id)}
+                    disabled={!done && !current}
+                    aria-current={current ? 'step' : undefined}
+                    className={`inline-flex items-center gap-2 text-xs font-sans font-semibold whitespace-nowrap transition-colors ${
+                      current
+                        ? 'text-alpine-600 dark:text-alpine-400'
+                        : done
+                          ? 'text-slate-700 dark:text-slate-200 hover:text-alpine-600 dark:hover:text-alpine-400'
+                          : 'text-slate-400 dark:text-slate-500'
+                    }`}
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 border ${
+                        done
+                          ? 'bg-emerald-50 dark:bg-emerald-950 border-emerald-300 dark:border-emerald-700 text-emerald-600 dark:text-emerald-400'
+                          : current
+                            ? 'bg-white dark:bg-slate-900 border-alpine-500 text-alpine-600 dark:text-alpine-400 ring-2 ring-alpine-200 dark:ring-alpine-900'
+                            : 'bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-600'
+                      }`}
+                    >
+                      {done ? <Check size={12} /> : s.id}
+                    </span>
+                    {s.id}. {s.label}
+                  </button>
+                  {i < FORM_STEPS.length - 1 && (
+                    <span
+                      className={`hidden sm:block h-px flex-1 mx-3 ${
+                        done ? 'bg-emerald-300 dark:bg-emerald-800' : 'bg-slate-200 dark:bg-slate-700'
+                      }`}
+                      aria-hidden="true"
+                    />
+                  )}
+                </li>
+              )
+            })}
+          </ol>
         </div>
       )}
 
@@ -580,7 +655,7 @@ export function EventForm({
         {/* Left Column: Form Controls (lg:col-span-7 xl:col-span-8) */}
         <div className="lg:col-span-7 xl:col-span-7 space-y-6">
           {/* Organisation Picker (Super-admin only) */}
-          {showTenantPicker && (
+          {showTenantPicker && showStep(1) && (
             <Card className="rounded-[6px] border border-alpine-500/35 dark:border-alpine-400/35 bg-white dark:bg-slate-900 shadow-card">
               <CardContent className="p-4 sm:p-5 space-y-2">
                 <Label
@@ -615,6 +690,7 @@ export function EventForm({
           )}
 
           {/* 1. Basic Info */}
+          {showStep(1) && (
           <Card className="rounded-[6px] border border-alpine-500/35 dark:border-alpine-400/35 bg-white dark:bg-slate-900 shadow-card">
             <CardContent className="p-4 sm:p-5 space-y-4">
               <div className="flex items-center gap-2 pb-2.5 border-b border-alpine-500/20 text-slate-900 dark:text-slate-100 font-sans font-bold text-sm tracking-tight">
@@ -646,19 +722,20 @@ export function EventForm({
                 >
                   Description & Highlights
                 </Label>
-                <Textarea
-                  id="description"
+                <RichTextEditor
                   value={description}
-                  onChange={(e) => setDescription(e.target.value)}
+                  onChange={setDescription}
                   placeholder="Describe the artists, dress code, age limits, food & drink, schedule..."
-                  rows={4}
-                  className="rounded-[4px] border-alpine-500/30 resize-y text-xs sm:text-sm leading-relaxed w-full focus:border-alpine-500"
                 />
               </div>
             </CardContent>
           </Card>
 
+          )}
+
           {/* 2. Poster Artwork */}
+          {showStep(2) && (
+          <>
           <Card className="rounded-[6px] border border-alpine-500/35 dark:border-alpine-400/35 bg-white dark:bg-slate-900 shadow-card">
             <CardContent className="p-4 sm:p-5 space-y-4">
               <div className="flex items-center gap-2 pb-2.5 border-b border-alpine-500/20 text-slate-900 dark:text-slate-100 font-sans font-bold text-sm tracking-tight">
@@ -784,8 +861,12 @@ export function EventForm({
               </div>
             </CardContent>
           </Card>
+          </>
+          )}
 
           {/* 4. Schedule & Timezone */}
+          {showStep(3) && (
+          <>
           <Card className="rounded-[6px] border border-alpine-500/35 dark:border-alpine-400/35 bg-white dark:bg-slate-900 shadow-card">
             <CardContent className="p-4 sm:p-5 space-y-4">
               <div className="flex items-center gap-2 pb-2.5 border-b border-alpine-500/20 text-slate-900 dark:text-slate-100 font-sans font-bold text-sm tracking-tight">
@@ -869,8 +950,12 @@ export function EventForm({
               <VenueMapPicker value={locationData} onChange={(loc) => setLocationData(loc)} />
             </CardContent>
           </Card>
+          </>
+          )}
 
           {/* 6. Tickets & Pricing */}
+          {showStep(4) && (
+          <>
           <Card className="rounded-[6px] border border-alpine-500/35 dark:border-alpine-400/35 bg-white dark:bg-slate-900 shadow-card">
             <CardContent className="p-4 sm:p-5 space-y-4">
               <div className="flex items-center gap-2 pb-2.5 border-b border-alpine-500/20 text-slate-900 dark:text-slate-100 font-sans font-bold text-sm tracking-tight">
@@ -1300,8 +1385,46 @@ export function EventForm({
               </div>
             </CardContent>
           </Card>
+          </>
+          )}
 
           {/* Form Actions */}
+          {stepper ? (
+            <div className="flex items-center justify-between gap-3 rounded-[6px] border border-alpine-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-3 shadow-card">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setStep((s) => Math.max(1, s - 1))}
+                disabled={step === 1}
+                className="h-9 rounded-[4px] px-4 text-xs font-semibold border-alpine-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-alpine-50 dark:hover:bg-slate-800"
+              >
+                <ArrowLeft size={14} className="mr-1.5" /> Previous Step
+              </Button>
+              <span className="font-mono text-[11px] text-muted-foreground hidden sm:block">
+                Step {step} of {FORM_STEPS.length}
+              </span>
+              {step < FORM_STEPS.length ? (
+                <Button
+                  type="button"
+                  onClick={() => setStep((s) => Math.min(FORM_STEPS.length, s + 1))}
+                  className="h-9 rounded-[4px] px-4 text-xs font-semibold bg-alpine-600 hover:bg-alpine-700 text-white"
+                >
+                  Next: {FORM_STEPS[step]?.label}
+                  <ArrowRight size={14} className="ml-1.5" />
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  onClick={(e) => handleSubmit(e, { enabled: true, isBookable })}
+                  disabled={isSubmitting}
+                  className="h-9 rounded-[4px] px-4 text-xs font-semibold bg-alpine-600 hover:bg-alpine-700 text-white"
+                >
+                  {isSubmitting ? <Loader2 size={14} className="animate-spin mr-1.5" /> : null}
+                  {!isTenantVerified ? 'Submit for Review' : 'Publish Show Live'}
+                </Button>
+              )}
+            </div>
+          ) : (
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-2">
             {submitLabel === 'Save Changes' ? (
               <>
@@ -1357,6 +1480,7 @@ export function EventForm({
               </>
             )}
           </div>
+          )}
         </div>
 
         {/* Right Column: Sticky Live Buyer Preview (lg:col-span-5 xl:col-span-5) */}

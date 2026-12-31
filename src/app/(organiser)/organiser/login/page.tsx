@@ -4,13 +4,12 @@ import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { authClient } from '@/lib/auth/client'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { AlertCircle, ArrowRight, Building2, Loader2 } from 'lucide-react'
+import { Loader2, Moon, Sun } from 'lucide-react'
 import { PasswordInput } from '@/components/ui/password-input'
-import { OrganiserHeader } from '@/components/organiser/OrganiserHeader'
+import { useTheme } from '@/providers/Theme'
+import '@/components/auth/index.scss'
 
 /**
  * Dedicated organiser login. Fans use /app/auth/login; organisers land here.
@@ -30,6 +29,12 @@ export default function OrganiserLoginPage() {
   const [requesting, setRequesting] = useState(false)
   const [requestError, setRequestError] = useState<string | null>(null)
   const [requestSent, setRequestSent] = useState(false)
+  const { theme, setTheme } = useTheme()
+  const [mountedUi, setMountedUi] = useState(false)
+
+  useEffect(() => {
+    setMountedUi(true)
+  }, [])
 
   // Platform staff (moderator / super-admin) belong in the admin console, not
   // the organiser workspace: `/api/organiser/me` answers 403 for them because
@@ -195,232 +200,248 @@ export default function OrganiserLoginPage() {
   }
 
   return (
-    <>
-      <OrganiserHeader title="Workspace" />
-      <div className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center px-4 py-12">
-        <div className="w-full max-w-[420px] space-y-6">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-muted-foreground border border-border/80 bg-muted/40 px-2 py-0.5 rounded">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Organiser Workspace
+    <div className="login-page relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-white dark:bg-slate-950 px-4 py-10">
+      {/* Soft brand glow at the top */}
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-[440px]"
+        aria-hidden="true"
+        style={{
+          background:
+            'radial-gradient(60% 100% at 50% 0%, rgba(244, 63, 94, 0.16), rgba(244, 63, 94, 0.04) 45%, transparent 75%)',
+        }}
+      />
+
+      <div className="relative w-full max-w-[420px] flex flex-col items-center">
+        <Link href="/" className="flex items-center gap-2 mb-10">
+          <img src="/logo.png" alt="AfnoEvent" className="h-8 w-8" />
+          <span className="text-lg font-sans font-black tracking-tight text-slate-900 dark:text-slate-100">
+            AfnoEvent
+          </span>
+        </Link>
+
+        <div className="text-center mb-8 space-y-1.5">
+          <h1 className="text-3xl sm:text-[34px] font-sans font-black tracking-tight text-slate-900 dark:text-slate-100">
+            Sign in
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400 font-sans">
+            Organiser workspace for events, door scanning and attendees.
+          </p>
+        </div>
+
+        <div className="login-container">
+          <div className="login-card">
+            <button
+              type="button"
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-label="Toggle theme"
+              style={{
+                position: 'absolute',
+                top: '1.25rem',
+                right: '1.25rem',
+                width: '2.25rem',
+                height: '2.25rem',
+                borderRadius: '10px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                border: '1px solid var(--login-border)',
+                color: 'var(--login-muted)',
+                background: 'transparent',
+                cursor: 'pointer',
+                zIndex: 1,
+              }}
+            >
+              {mountedUi ? (
+                theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />
+              ) : (
+                <span style={{ width: 18, height: 18, display: 'block' }} />
+              )}
+            </button>
+
+            <div className="login-brand">
+              <img src="/logo.png" alt="AfnoEvent" className="login-brand-logo" />
+              <span className="login-brand-name">AfnoEvent</span>
             </div>
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground pt-1">Sign in</h1>
-            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-              Manage your event ticketing, door scanning, and attendees.
-            </p>
-          </div>
 
-          <div className="border border-alpine-500/35 bg-alpine-50/70 dark:bg-slate-900 rounded-[8px] p-6 sm:p-7 shadow-card">
-            {checking ? (
-              <div className="flex items-center justify-center py-10 text-muted-foreground">
-                <Loader2 className="animate-spin text-alpine-600" size={18} />
-              </div>
-            ) : (
-              <div className="space-y-4">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={handleGoogle}
-                  disabled={loading || googleLoading}
-                  className="w-full h-10 rounded-[4px] border-alpine-500/35 bg-white dark:bg-slate-800 text-xs font-mono uppercase tracking-wider font-medium flex items-center justify-center gap-2 hover:bg-alpine-50 dark:hover:bg-slate-700 transition-all"
-                >
-                  {googleLoading ? <Loader2 className="animate-spin" size={15} /> : <GoogleIcon />}
-                  Continue with Google
-                </Button>
+            <div className="login-header">
+              <h2 className="login-title">Sign in to your account</h2>
+              <p className="login-description">Welcome back! Enter your details to continue.</p>
+            </div>
 
-                <div className="flex items-center gap-3">
-                  <span className="h-px flex-1 bg-alpine-500/20" />
-                  <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
-                    or continue with email
-                  </span>
-                  <span className="h-px flex-1 bg-alpine-500/20" />
+            <div className="login-content">
+              {checking ? (
+                <div className="flex items-center justify-center py-10">
+                  <Loader2 className="animate-spin" size={20} />
                 </div>
-
-                <form onSubmit={handleSubmit} className="space-y-4">
-                  <div className="space-y-1.5">
-                    <Label
-                      htmlFor="email"
-                      className="text-xs font-mono uppercase tracking-wider text-muted-foreground"
+              ) : (
+                <>
+                  <div className="social-buttons">
+                    <button
+                      type="button"
+                      className="social-btn"
+                      style={{ gridColumn: '1 / -1' }}
+                      onClick={handleGoogle}
+                      disabled={loading || googleLoading}
                     >
-                      Email address
-                    </Label>
-                    <Input
-                      id="email"
-                      type="email"
-                      autoComplete="email"
-                      placeholder="name@organisation.co.uk"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      required
-                      disabled={loading}
-                      className="h-10 rounded-[4px] border-alpine-500/30 bg-white dark:bg-slate-800 text-sm focus-visible:ring-1 focus-visible:ring-alpine-600 focus-visible:border-alpine-600 transition-all shadow-xs"
-                    />
+                      {googleLoading ? <Loader2 className="spinner" /> : <GoogleIcon size={16} />}
+                      <span className="text">Continue with Google</span>
+                    </button>
                   </div>
 
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <Label
-                        htmlFor="password"
-                        className="text-xs font-mono uppercase tracking-wider text-muted-foreground"
-                      >
-                        Password
-                      </Label>
-                      <Link
-                        href="/organiser/forgot-password"
-                        className="text-xs font-mono text-alpine-600 hover:text-alpine-700 transition-colors"
-                      >
-                        Forgot password?
-                      </Link>
-                    </div>
-                    <PasswordInput
-                      id="password"
-                      autoComplete="current-password"
-                      placeholder="••••••••"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                      disabled={loading}
-                      className="h-10 rounded-[4px] border-alpine-500/30 bg-white dark:bg-slate-800 text-sm focus-visible:ring-1 focus-visible:ring-alpine-600 focus-visible:border-alpine-600 transition-all shadow-xs"
-                    />
+                  <div className="divider-container">
+                    <span className="divider-line" aria-hidden="true" />
+                    <span className="divider-text">or continue with email</span>
+                    <span className="divider-line" aria-hidden="true" />
                   </div>
 
-                  {error && (
-                    <div className="flex items-start gap-2 text-xs text-red-600 dark:text-red-400 bg-red-500/10 border border-red-500/20 rounded-[6px] p-3 font-mono">
-                      <AlertCircle size={14} className="shrink-0 mt-0.5" />
-                      <span>{error}</span>
+                  <form onSubmit={handleSubmit} className="login-form">
+                    <div className="form-group">
+                      <Label htmlFor="email">Email Address</Label>
+                      <Input
+                        id="email"
+                        type="email"
+                        autoComplete="email"
+                        placeholder="name@organisation.co.uk"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        required
+                        disabled={loading}
+                      />
                     </div>
-                  )}
 
-                  {staffRole && (
-                    <div className="text-xs rounded-[6px] p-3.5 space-y-3 text-alpine-700 dark:text-alpine-300 bg-alpine-500/10 border border-alpine-500/25">
-                      <p className="font-mono font-bold uppercase tracking-wider text-[10px]">
-                        {STAFF_LABELS[staffRole] || staffRole} account
-                      </p>
-                      <p className="leading-relaxed">
-                        You&apos;re signed in as a {STAFF_LABELS[staffRole] || staffRole}. The
-                        organiser workspace is for organisation members — platform moderation
-                        happens in the admin console, where you can review any organisation&apos;s
-                        events.
-                      </p>
-                      <div className="flex flex-col sm:flex-row gap-2 pt-0.5">
-                        <Button
-                          asChild
-                          size="sm"
-                          className="h-8 rounded-[4px] bg-alpine-600 hover:bg-alpine-700 text-white text-[11px] font-mono uppercase tracking-wider"
-                        >
-                          <Link href="/admin">
-                            Open admin console <ArrowRight size={12} className="ml-1" />
-                          </Link>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={handleSignOut}
-                          className="h-8 rounded-[4px] border-alpine-500/35 text-[11px] font-mono uppercase tracking-wider hover:bg-alpine-50 dark:hover:bg-slate-800"
-                        >
-                          Sign out
-                        </Button>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground">
-                        Need your own organisation instead?{' '}
-                        <Link
-                          href="/organiser/register"
-                          className="underline hover:text-foreground"
-                        >
-                          Register organiser access
+                    <div className="form-group">
+                      <div className="password-header">
+                        <Label htmlFor="password">Password</Label>
+                        <Link href="/organiser/forgot-password" className="forgot-password-link">
+                          Forgot password?
                         </Link>
-                      </p>
+                      </div>
+                      <PasswordInput
+                        id="password"
+                        autoComplete="current-password"
+                        placeholder="••••••••"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        required
+                        disabled={loading}
+                      />
                     </div>
-                  )}
 
-                  {notOrganiser && (
-                    <div className="text-xs rounded-[6px] p-3.5 space-y-3 text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20">
-                      {requestSent ? (
-                        <p className="font-medium font-mono">
-                          Request received — setting up your workspace…
+                    {error && <div className="error-message">{error}</div>}
+
+                    {staffRole && (
+                      <div className="rounded-[10px] p-3.5 space-y-3 text-xs leading-relaxed bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                        <p className="font-bold">{STAFF_LABELS[staffRole] || staffRole} account</p>
+                        <p>
+                          You&apos;re signed in as a {STAFF_LABELS[staffRole] || staffRole}. The
+                          organiser workspace is for organisation members — platform moderation
+                          happens in the admin console, where you can review any
+                          organisation&apos;s events.
                         </p>
-                      ) : (
-                        <>
-                          <p className="leading-relaxed">
-                            This account is a fan account. Enter your organisation name below to
-                            request organiser access.
-                          </p>
-                          <form onSubmit={handleRequestAccess} className="space-y-2">
-                            <Input
-                              type="text"
-                              placeholder="Organisation name"
-                              value={orgName}
-                              onChange={(e) => setOrgName(e.target.value)}
-                              disabled={requesting}
-                              required
-                              className="h-9 rounded-[4px] border-alpine-500/30 bg-white dark:bg-slate-800 text-xs"
-                            />
-                            {requestError && <p className="text-red-500 text-xs">{requestError}</p>}
-                            <Button
-                              type="submit"
-                              size="sm"
-                              className="w-full h-8 rounded-[4px] bg-alpine-600 hover:bg-alpine-700 text-white text-xs font-medium font-mono uppercase tracking-wider"
-                              disabled={requesting || !orgName.trim()}
-                            >
-                              {requesting ? (
-                                <>
-                                  <Loader2 className="animate-spin" size={12} /> Submitting…
-                                </>
-                              ) : (
-                                'Request organiser access'
-                              )}
-                            </Button>
-                          </form>
-                          <p className="text-[11px] text-muted-foreground">
-                            Prefer to speak first?{' '}
-                            <Link href="/contact" className="underline hover:text-foreground">
-                              Contact team
-                            </Link>
-                          </p>
-                        </>
-                      )}
-                    </div>
-                  )}
-
-                  <Button
-                    type="submit"
-                    size="default"
-                    className="w-full h-10 rounded-[4px] bg-alpine-600 hover:bg-alpine-700 text-white font-medium text-xs font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-sm"
-                    disabled={loading}
-                  >
-                    {loading ? (
-                      <>
-                        <Loader2 className="animate-spin" size={14} /> Signing in…
-                      </>
-                    ) : (
-                      <>
-                        Sign in <ArrowRight size={14} />
-                      </>
+                        <div className="flex flex-col sm:flex-row gap-2 pt-0.5">
+                          <Link
+                            href="/admin"
+                            className="inline-flex items-center justify-center h-9 px-3 rounded-[8px] bg-alpine-600 hover:bg-alpine-700 text-white text-xs font-semibold"
+                          >
+                            Open admin console
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={handleSignOut}
+                            className="inline-flex items-center justify-center h-9 px-3 rounded-[8px] border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold"
+                          >
+                            Sign out
+                          </button>
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Need your own organisation instead?{' '}
+                          <Link href="/organiser/register" className="underline hover:text-slate-900 dark:hover:text-slate-100">
+                            Register organiser access
+                          </Link>
+                        </p>
+                      </div>
                     )}
-                  </Button>
-                </form>
-              </div>
-            )}
-          </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 text-xs text-muted-foreground font-mono">
-            <span>
-              New promoter?{' '}
-              <Link
-                href="/organiser/register"
-                className="text-foreground underline underline-offset-4 hover:opacity-80 transition-opacity"
-              >
-                Register access
-              </Link>
-            </span>
-            <Link href="/contact" className="hover:text-foreground transition-colors">
-              Contact support →
-            </Link>
+                    {notOrganiser && (
+                      <div className="rounded-[10px] p-3.5 space-y-3 text-xs leading-relaxed bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300">
+                        {requestSent ? (
+                          <p className="font-semibold">
+                            Request received — setting up your workspace…
+                          </p>
+                        ) : (
+                          <>
+                            <p>
+                              This account is a fan account. Enter your organisation name below
+                              to request organiser access.
+                            </p>
+                            <div className="space-y-2">
+                              <Input
+                                type="text"
+                                placeholder="Organisation name"
+                                value={orgName}
+                                onChange={(e) => setOrgName(e.target.value)}
+                                disabled={requesting}
+                                required
+                              />
+                              {requestError && <p className="text-red-600 text-xs">{requestError}</p>}
+                              <button
+                                type="button"
+                                onClick={(e) => handleRequestAccess(e as any)}
+                                disabled={requesting || !orgName.trim()}
+                                className="submit-button"
+                                style={{ padding: '0.6rem 0.75rem', fontSize: '0.8rem' }}
+                              >
+                                {requesting ? (
+                                  <>
+                                    <Loader2 className="animate-spin" size={12} /> Submitting…
+                                  </>
+                                ) : (
+                                  'Request organiser access'
+                                )}
+                              </button>
+                            </div>
+                            <p className="text-[11px]">
+                              Prefer to speak first?{' '}
+                              <Link href="/contact" className="underline">
+                                Contact team
+                              </Link>
+                            </p>
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    <button type="submit" className="submit-button" disabled={loading}>
+                      {loading ? (
+                        <>
+                          <Loader2 className="spinner" /> Signing in…
+                        </>
+                      ) : (
+                        'Sign In'
+                      )}
+                    </button>
+                  </form>
+
+                  <div className="signup-container">
+                    New promoter?{' '}
+                    <Link href="/organiser/register" className="signup-link">
+                      Register access
+                    </Link>
+                  </div>
+                  <div className="signup-container" style={{ marginTop: 0 }}>
+                    Are you a fan?{' '}
+                    <Link href="/app/auth/login" className="signup-link">
+                      Sign in here
+                    </Link>
+                  </div>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </div>
-    </>
+    </div>
   )
 }
 

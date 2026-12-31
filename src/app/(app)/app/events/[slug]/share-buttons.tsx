@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Link2, Check, Share2 } from 'lucide-react'
 import { useScopedI18n } from '@/locales/client'
 
-export function ShareButtons() {
+export function ShareButtons({ compact = false }: { compact?: boolean }) {
   const t = useScopedI18n('eventDetail')
   const [copied, setCopied] = useState(false)
 
@@ -26,6 +26,19 @@ export function ShareButtons() {
         url: window.location.href,
       })
     } catch {}
+  }
+
+  if (compact) {
+    return (
+      <button
+        type="button"
+        onClick={canShare ? share : copyLink}
+        className="inline-flex h-11 items-center gap-2 rounded-xl border border-border bg-background px-5 text-sm font-semibold text-foreground transition-colors hover:bg-muted"
+      >
+        {copied ? <Check size={18} /> : <Share2 size={18} />}
+        {copied ? t('copied') : t('share')}
+      </button>
+    )
   }
 
   return (

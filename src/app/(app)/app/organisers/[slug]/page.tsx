@@ -264,8 +264,23 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
     depth: 0,
   })
   const tenant = result.docs[0] as any
+  const canonical = `/app/organisers/${encodeURIComponent(slug)}`
+  const title = tenant ? `${tenant.name} | Afno Events` : 'Organiser | Afno Events'
+  const description = tenant?.description || undefined
   return {
-    title: tenant ? `${tenant.name} | Afno Events` : 'Organiser | Afno Events',
-    description: tenant?.description || undefined,
+    title,
+    description,
+    alternates: { canonical },
+    openGraph: {
+      type: 'profile',
+      title,
+      description,
+      url: canonical,
+    },
+    twitter: {
+      card: 'summary',
+      title,
+      description,
+    },
   }
 }

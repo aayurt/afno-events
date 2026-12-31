@@ -217,7 +217,7 @@ export function Afno3DCalendar({ events }: Afno3DCalendarProps) {
         }}
       >
         <div
-          className="w-full rounded-[16px] sm:rounded-[20px] bg-white dark:bg-slate-950 border border-slate-200 dark:border-alpine-400/35 shadow-2xl p-4 sm:p-6 lg:p-8 relative overflow-hidden transition-colors duration-300"
+          className="w-full rounded-[16px] sm:rounded-[20px] bg-white dark:bg-slate-950 border border-slate-200 dark:border-alpine-900 shadow-2xl p-4 sm:p-6 lg:p-8 relative overflow-hidden transition-colors duration-300"
           style={{
             transformStyle: 'preserve-3d',
             transform: `rotateX(${tilt.rx.toFixed(2)}deg) rotateY(${tilt.ry.toFixed(2)}deg)`,
@@ -232,7 +232,7 @@ export function Afno3DCalendar({ events }: Afno3DCalendarProps) {
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-white/10 relative z-10">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-alpine-500/15 dark:bg-alpine-500/20 text-alpine-600 dark:text-alpine-400 border border-alpine-500/30 dark:border-alpine-400/30">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider bg-alpine-50 dark:bg-alpine-950 text-alpine-600 dark:text-alpine-400 border border-alpine-200 dark:border-alpine-900">
                   <Sparkles size={11} />
                   <span>3D Interactive Calendar</span>
                 </span>
@@ -304,10 +304,10 @@ export function Afno3DCalendar({ events }: Afno3DCalendarProps) {
                   }}
                   className={`relative group rounded-[8px] sm:rounded-[10px] aspect-[4/5] sm:aspect-square lg:aspect-[5/4] flex flex-col justify-between p-1.5 sm:p-2 border transition-all duration-300 ${
                     !cell.isCurrentMonth
-                      ? 'opacity-30 border-slate-200 dark:border-white/5 bg-slate-100/40 dark:bg-slate-900/30'
+                      ? 'opacity-30 border-slate-200 dark:border-white/5 bg-slate-50 dark:bg-slate-950'
                       : hasEvents
-                      ? 'border-alpine-500/50 bg-slate-900/90 cursor-pointer shadow-lg hover:border-alpine-400 hover:scale-[1.04] hover:z-20 hover:shadow-alpine-500/30'
-                      : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-900/40 hover:bg-slate-100 dark:hover:bg-slate-900/70'
+                      ? 'border-alpine-500 bg-slate-900 cursor-pointer shadow-lg hover:border-alpine-400 hover:scale-[1.04] hover:z-20 hover:shadow-alpine-500/30'
+                      : 'border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800'
                   } ${isSelected ? 'ring-2 ring-alpine-500 border-alpine-400 z-20 scale-[1.03]' : ''}`}
                   style={{
                     transformStyle: 'preserve-3d',
@@ -321,7 +321,13 @@ export function Afno3DCalendar({ events }: Afno3DCalendarProps) {
                         alt={primaryEvent.title}
                         className="w-full h-full object-cover opacity-60 group-hover:opacity-85 group-hover:scale-105 transition-all duration-500"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/60 to-slate-950/30" />
+                      <div
+                        className="absolute inset-0"
+                        style={{
+                          background:
+                            'linear-gradient(to top, oklch(0.05 0.01 270), oklch(0.05 0.01 270 / 0.6), oklch(0.05 0.01 270 / 0.3))',
+                        }}
+                      />
                     </div>
                   )}
 
@@ -370,7 +376,7 @@ export function Afno3DCalendar({ events }: Afno3DCalendarProps) {
 
           {/* Quick Date Inspector Drawer / Modal */}
           {selectedDayEvents && selectedDayEvents.events.length > 0 && (
-            <div className="mt-6 p-4 sm:p-5 rounded-[12px] bg-slate-50 dark:bg-slate-900 border border-alpine-500/40 relative z-20 shadow-xl animate-in fade-in slide-in-from-bottom-2 duration-300">
+            <div className="mt-6 p-4 sm:p-5 rounded-[12px] bg-slate-50 dark:bg-slate-900 border border-alpine-500 relative z-20 shadow-xl animate-in fade-in slide-in-from-bottom-2 duration-300">
               <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/10 mb-4">
                 <div className="flex items-center gap-2">
                   <div className="w-7 h-7 rounded-lg bg-alpine-600 text-white flex items-center justify-center">
@@ -398,7 +404,7 @@ export function Afno3DCalendar({ events }: Afno3DCalendarProps) {
                     <Link
                       key={ev.id}
                       href={`/app/events/${ev.slug || ev.id}`}
-                      className="group flex gap-3 p-2.5 rounded-[10px] bg-white dark:bg-slate-950/90 border border-slate-200 dark:border-white/10 hover:border-alpine-500 transition-all shadow-sm"
+                      className="group flex gap-3 p-2.5 rounded-[10px] bg-white dark:bg-slate-950 border border-slate-200 dark:border-white/10 hover:border-alpine-500 transition-all shadow-sm"
                     >
                       <div className="w-16 h-20 rounded-[6px] overflow-hidden bg-slate-100 dark:bg-slate-800 shrink-0 relative">
                         {cover ? (

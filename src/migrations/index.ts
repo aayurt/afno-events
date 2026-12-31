@@ -10,6 +10,7 @@ import * as migration_20261204_tenant_roles from './20261204_tenant_roles';
 import * as migration_20261204_moderator_role from './20261204_moderator_role';
 import * as migration_20261207_external_tickets from './20261207_external_tickets';
 import * as migration_20261213_notification_inbox from './20261213_notification_inbox';
+import * as migration_20261230_event_rich_description from './20261230_event_rich_description';
 
 export const migrations = [
   {
@@ -71,5 +72,10 @@ export const migrations = [
     up: migration_20261213_notification_inbox.up,
     down: migration_20261213_notification_inbox.down,
     name: '20261213_notification_inbox',
+  },
+  {
+    up: migration_20261230_event_rich_description.up,
+    down: migration_20261230_event_rich_description.down,
+    name: '20261230_event_rich_description',
   },
 ];

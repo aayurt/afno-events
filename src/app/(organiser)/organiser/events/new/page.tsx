@@ -93,6 +93,7 @@ export default function NewEventPage() {
         <EventForm
           onSubmit={handleCreate}
           submitLabel="Create Event"
+          stepper
           isTenantVerified={isTenantVerified}
           statusNotice={
             isModeratorMode

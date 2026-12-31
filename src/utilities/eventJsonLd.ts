@@ -6,6 +6,7 @@
  */
 import { getServerSideURL } from './getURL'
 import { getCardImageUrl } from './getCardImageUrl'
+import { stripHtml } from './sanitizeHtml'
 
 type JsonLd = Record<string, unknown>
 
@@ -89,7 +90,7 @@ export function buildEventJsonLd({
     '@context': 'https://schema.org',
     '@type': 'Event',
     name: e.title,
-    description: e.description || undefined,
+    description: stripHtml(e.description || '') || undefined,
     url: canonicalUrl,
     startDate: start && !Number.isNaN(start.getTime()) ? start.toISOString() : undefined,
     endDate: end && !Number.isNaN(end.getTime()) ? end.toISOString() : undefined,

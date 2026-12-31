@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { authClient, signOut } from '@/lib/auth/client'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Calendar, Heart, LogOut, MapPin, Ticket, User, Loader2, CreditCard, CheckCircle, Clock, XCircle, ChevronLeft, ChevronRight, Languages, Bell, BellRing, Shield, Monitor, ImageIcon, Camera, UserCog, KeyRound, Trash2, ScanLine } from 'lucide-react'
+import { Calendar, Heart, LogOut, MapPin, Ticket, User, Loader2, CreditCard, CheckCircle, Clock, XCircle, ChevronLeft, ChevronRight, Languages, Bell, BellRing, Monitor, ImageIcon, Camera, UserCog, KeyRound, Trash2, ScanLine } from 'lucide-react'
 import { ChangePasswordDialog, DeleteAccountDialog } from './account-dialogs'
 import { CategoryNotificationsDialog } from './category-dialog'
 import { useScopedI18n } from '@/locales/client'
@@ -305,57 +305,132 @@ function OrdersTab({ orders, ordersPage, ordersTotalPages, onPageChange, t }: { 
     )
   }
 
+  const totalSpent = orders.filter((o) => o.status === 'paid').reduce((sum, o) => sum + (o.totalAmount || 0), 0)
+  const now = new Date()
+  const pastOrders = orders.filter((o) => {
+    const start = o.event && typeof o.event === 'object' && o.event.startDatetime ? new Date(o.event.startDatetime) : null
+    return start ? start < now : false
+  })
+
+  const statusBadge = (status: string) => {
+    const styles: Record<string, string> = {
+      paid: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+      pending: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400',
+      cancelled: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
+    }
+    return (
+      <span className={`inline-flex text-xs px-2 py-0.5 rounded-full capitalize font-medium ${styles[status] || 'bg-muted text-muted-foreground'}`}>
+        {status}
+      </span>
+    )
+  }
+
+  const memberSince = session.createdAt
+    ? new Date(session.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+    : '-'
+
+  const preferences = (() => {
+    const langLabel = session.language === 'ne' ? t('nepali') : t('english')
+    const notifValue = session.notifications?.push && session.notifications?.email
+      ? t('notifPushEmail')
+      : session.notifications?.push
+      ? t('notifPush')
+      : session.notifications?.email
+      ? t('notifEmail')
+      : t('notifOff')
+    const savedCats = Array.isArray(userDoc?.subscribedCategories) ? userDoc.subscribedCategories : []
+    const catValue = savedCats.length === 0
+      ? t('categoryAll')
+      : t('categoriesSelected', { count: savedCats.length })
+    return [
+      { key: 'language', label: t('language'), value: langLabel, icon: Languages, onManage: () => setLangOpen(true) },
+      { key: 'theme', label: t('theme'), value: themeLabel, icon: Monitor, onManage: () => setThemeOpen(true) },
+      { key: 'notifications', label: t('notifications'), value: notifValue, icon: Bell },
+      { key: 'categories', label: t('categoryNotifications'), value: catValue, icon: BellRing, onManage: () => setCatOpen(true) },
+    ]
+  })()
+
   return (
-    <div className="container py-6 sm:py-12 space-y-6 sm:space-y-8 overflow-x-clip">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
-          <div className="relative shrink-0">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden">
-              {avatarUrl ? (
-                <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
-              ) : (
-                <User size={30} className="text-primary" />
-              )}
-            </div>
-            <label className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center cursor-pointer hover:bg-primary/90 transition-colors shadow-md">
-              {avatarUploading ? (
-                <Loader2 size={14} className="animate-spin" />
-              ) : (
-                <Camera size={14} />
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={handleAvatarUpload}
-                disabled={avatarUploading}
-              />
-            </label>
-          </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-xl sm:text-2xl font-bold truncate">{session.name || 'User'}</h1>
-            <p className="text-sm text-muted-foreground truncate">{session.email}</p>
-          </div>
-        </div>
-        <Button variant="outline" onClick={handleLogout} className="gap-2 w-full sm:w-auto shrink-0">
+    <div className="container py-6 sm:py-10 space-y-6 overflow-x-clip">
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">{t('profileTab')}</h1>
+        <Button variant="outline" onClick={handleLogout} className="gap-2 rounded-lg shrink-0">
           <LogOut size={16} /> {t('signOut')}
         </Button>
       </div>
 
-      <div className="flex gap-4 border-b border-border overflow-x-auto">
+      {/* Profile summary banner */}
+      <div className="rounded-2xl border border-alpine-500/20 bg-gradient-to-r from-alpine-50/80 via-background to-alpine-50/40 dark:from-slate-900 dark:via-background dark:to-slate-900 p-5 sm:p-6">
+        <div className="flex flex-col lg:flex-row lg:items-center gap-6">
+          <div className="flex items-center gap-4 min-w-0 flex-1">
+            <div className="relative shrink-0">
+              <div className="w-20 h-20 rounded-full bg-primary/10 flex items-center justify-center overflow-hidden">
+                {avatarUrl ? (
+                  <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <User size={36} className="text-primary" />
+                )}
+              </div>
+              <label className="absolute -bottom-1 -right-1 w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center cursor-pointer hover:bg-primary/90 transition-colors shadow-md">
+                {avatarUploading ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Camera size={14} />
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleAvatarUpload}
+                  disabled={avatarUploading}
+                />
+              </label>
+            </div>
+            <div className="min-w-0 flex-1">
+              <h2 className="text-xl sm:text-2xl font-bold truncate">{session.name || 'User'}</h2>
+              <p className="text-sm text-muted-foreground truncate">{session.email}</p>
+              <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">
+                <Calendar size={13} /> Member since {memberSince}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 sm:gap-4 shrink-0">
+            <div className="rounded-xl border border-border bg-background px-4 py-3">
+              <CheckCircle size={18} className="text-primary mb-2" />
+              <p className="text-2xl font-bold leading-none">{paidOrdersCount}</p>
+              <p className="mt-1.5 text-xs text-muted-foreground leading-snug">{t('eventsAttended')}</p>
+            </div>
+            <div className="rounded-xl border border-border bg-background px-4 py-3">
+              <Ticket size={18} className="text-primary mb-2" />
+              <p className="text-2xl font-bold leading-none">{ordersTotalDocs}</p>
+              <p className="mt-1.5 text-xs text-muted-foreground leading-snug">{t('tickets')}</p>
+            </div>
+            <div className="rounded-xl border border-border bg-background px-4 py-3">
+              <CreditCard size={18} className="text-primary mb-2" />
+              <p className="text-2xl font-bold leading-none">£{totalSpent.toFixed(2)}</p>
+              <p className="mt-1.5 text-xs text-muted-foreground leading-snug">{t('totalSpent')}</p>
+              <p className="text-[11px] text-muted-foreground/80 leading-snug">{t('favorites')}: {favorites.length}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex gap-2 overflow-x-auto pb-1">
         {[
           { key: 'profile', label: t('profileTab'), icon: User },
           { key: 'favorites', label: `${t('favorites')} (${favorites.length})`, icon: Heart },
-          { key: 'orders', label: `${t('orders')} (${orders.length})`, icon: Ticket },
+          { key: 'orders', label: `${t('orders')} (${ordersTotalDocs})`, icon: Ticket },
           { key: 'images', label: `${t('myPhotos')} (${photos.length})`, icon: ImageIcon },
         ].map(({ key, label, icon: Icon }) => (
           <button
             key={key}
             onClick={() => setTab(key as any)}
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
               tab === key
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted-foreground hover:text-foreground'
+                ? 'bg-primary text-primary-foreground'
+                : 'border border-border bg-background text-muted-foreground hover:text-foreground hover:bg-muted/50'
             }`}
           >
             <Icon size={16} />
@@ -365,213 +440,181 @@ function OrdersTab({ orders, ordersPage, ordersTotalPages, onPageChange, t }: { 
       </div>
 
       {tab === 'profile' && (
-        <div className="space-y-6">
-          <Card>
-            <CardContent className="p-6 flex items-center gap-3">
-              <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-                <CheckCircle size={24} className="text-primary" />
-              </div>
-              <div>
-                <p className="text-2xl font-bold">{paidOrdersCount}</p>
-                <p className="text-sm text-muted-foreground">{t('eventsAttended')}</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          {(userDoc?.role === 'super-admin' || (userDoc?.tenants?.length ?? 0) > 0) && (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+          {/* Left column */}
+          <div className="lg:col-span-2 space-y-6 min-w-0">
             <Card>
-              <CardHeader>
-                <CardTitle>{t('adminTools')}</CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
+              <CardContent className="p-5 sm:p-6">
+                <h3 className="text-lg font-bold tracking-tight mb-4">{t('registrationHistory')}</h3>
+                {orders.length > 0 ? (
+                  <div className="overflow-x-auto rounded-lg border border-border">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-border bg-muted/40">
+                          <th className="text-left p-3 font-medium text-muted-foreground">{t('eventName')}</th>
+                          <th className="text-left p-3 font-medium text-muted-foreground hidden sm:table-cell">{t('date')}</th>
+                          <th className="text-left p-3 font-medium text-muted-foreground">{t('status')}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {orders.slice(0, 5).map((order: any) => (
+                          <tr key={order.id} className="border-b border-border last:border-0">
+                            <td className="p-3">
+                              <Link href={`/app/orders/${order.id}/success`} className="font-medium hover:text-primary transition-colors">
+                                {orderEventTitle(order)}
+                              </Link>
+                            </td>
+                            <td className="p-3 text-muted-foreground hidden sm:table-cell">
+                              {order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
+                            </td>
+                            <td className="p-3">{statusBadge(order.status)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No registrations yet.</p>
+                )}
+
+                <div className="mt-6">
+                  <div className="flex items-center gap-3 mb-3">
+                    <span className="h-px flex-1 bg-border" />
+                    <span className="text-xs font-medium text-muted-foreground">Past Events</span>
+                    <span className="h-px flex-1 bg-border" />
+                  </div>
+                  {pastOrders.length > 0 ? (
+                    <ul className="divide-y divide-border rounded-lg border border-border">
+                      {pastOrders.slice(0, 5).map((order: any) => (
+                        <li key={order.id} className="flex items-center justify-between gap-3 p-3 text-sm">
+                          <span className="font-medium truncate">{orderEventTitle(order)}</span>
+                          {statusBadge(order.status)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <div className="rounded-lg border border-border bg-muted/30 p-4 text-center text-sm text-muted-foreground">
+                      No past events recorded yet.
+                    </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-5 sm:p-6">
+                <h3 className="text-lg font-bold tracking-tight mb-4">{t('accountDetails')}</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4">
+                  {[
+                    { label: t('name'), value: session.name },
+                    { label: t('email'), value: session.email },
+                    { label: 'Phone', value: userDoc?.phone || session.phone || 'Not provided' },
+                    { label: 'Membership', value: memberSince },
+                  ].map(({ label, value }) => (
+                    <div key={label} className="min-w-0">
+                      <p className="text-xs text-muted-foreground">{label}</p>
+                      <p className="text-sm font-medium break-all mt-0.5">{value || '-'}</p>
+                    </div>
+                  ))}
+                </div>
+                <Link href="/app/profile/edit" className="inline-block mt-5">
+                  <Button variant="outline" size="sm" className="rounded-lg gap-2">
+                    <UserCog size={14} /> {t('editProfile')}
+                  </Button>
+                </Link>
+              </CardContent>
+            </Card>
+
+            {(userDoc?.role === 'super-admin' || (userDoc?.tenants?.length ?? 0) > 0) && (
+              <Card>
+                <CardContent className="p-5 sm:p-6">
+                  <h3 className="text-lg font-bold tracking-tight">{t('adminTools')}</h3>
+                  <p className="text-xs text-muted-foreground mb-4">For organizers/staff</p>
+                  <div className="divide-y divide-border rounded-lg border border-border">
+                    <Link
+                      href="/app/admin/check-in"
+                      className="flex items-center gap-3 px-4 py-3.5 hover:bg-muted/40 transition-colors"
+                    >
+                      <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                        <ScanLine size={16} className="text-muted-foreground" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium">{t('ticketCheckIn')}</p>
+                        <p className="text-xs text-muted-foreground">{t('ticketCheckInDesc')}</p>
+                      </div>
+                      <ChevronRight size={16} className="text-muted-foreground/50 shrink-0" />
+                    </Link>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
+
+          {/* Right column */}
+          <div className="space-y-6 min-w-0">
+            <Card>
+              <CardContent className="p-5 sm:p-6">
+                <h3 className="text-lg font-bold tracking-tight mb-2">{t('preferences')}</h3>
+                <div className="divide-y divide-border">
+                  {preferences.map(({ key, label, value, icon: Icon, onManage }) => (
+                    <div key={key} className="flex items-center justify-between gap-3 py-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Icon size={18} className="text-muted-foreground shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium">{label}</p>
+                          <p className="text-xs text-muted-foreground truncate">{value}</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={onManage}
+                        disabled={!onManage}
+                        className="text-xs font-semibold text-foreground hover:text-primary transition-colors shrink-0 disabled:opacity-40 disabled:cursor-default"
+                      >
+                        {t('manage')}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <LanguageSwitcher open={langOpen} onOpenChange={setLangOpen} />
+                <ThemeSwitcher open={themeOpen} onOpenChange={setThemeOpen} t={t} />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardContent className="p-5 sm:p-6">
+                <h3 className="text-lg font-bold tracking-tight mb-2">Account &amp; Security</h3>
                 <div className="divide-y divide-border">
                   <Link
-                    href="/app/admin/check-in"
-                    className="flex items-center gap-3 px-6 py-4 hover:bg-muted/40 transition-colors"
+                    href="/app/profile/edit"
+                    className="flex items-center gap-3 py-3 hover:text-primary transition-colors"
                   >
-                    <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                      <ScanLine size={16} className="text-muted-foreground" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium">{t('ticketCheckIn')}</p>
-                      <p className="text-xs text-muted-foreground">{t('ticketCheckInDesc')}</p>
-                    </div>
+                    <UserCog size={18} className="text-muted-foreground shrink-0" />
+                    <span className="flex-1 text-sm font-medium">{t('editProfileInfo')}</span>
                     <ChevronRight size={16} className="text-muted-foreground/50 shrink-0" />
                   </Link>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('preferences')}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              {(() => {
-                const langLabel = session.language === 'ne' ? t('nepali') : t('english')
-                const notifValue = session.notifications?.push && session.notifications?.email
-                  ? t('notifPushEmail')
-                  : session.notifications?.push
-                  ? t('notifPush')
-                  : session.notifications?.email
-                  ? t('notifEmail')
-                  : t('notifOff')
-                const savedCats = Array.isArray(userDoc?.subscribedCategories) ? userDoc.subscribedCategories : []
-                const catValue = savedCats.length === 0
-                  ? t('categoryAll')
-                  : t('categoriesSelected', { count: savedCats.length })
-                return [
-                  { key: 'language', label: t('language'), value: langLabel, icon: Languages, onManage: () => setLangOpen(true) },
-                  { key: 'theme', label: t('theme'), value: themeLabel, icon: Monitor, onManage: () => setThemeOpen(true) },
-                  { key: 'notifications', label: t('notifications'), value: notifValue, icon: Bell },
-                  { key: 'categories', label: t('categoryNotifications'), value: catValue, icon: BellRing, onManage: () => setCatOpen(true) },
-                  { key: 'security', label: t('security'), value: t('manageSecurity'), icon: Shield },
-                ]
-              })().map(({ label, value, icon: Icon, onManage }) => (
-                <div key={label} className="flex items-center justify-between py-2">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                      <Icon size={16} className="text-muted-foreground" />
-                    </div>
-                    <div>
-                      <p className="text-sm font-medium">{label}</p>
-                      <p className="text-xs text-muted-foreground">{value}</p>
-                    </div>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-xs"
-                    onClick={onManage}
+                  <button
+                    type="button"
+                    onClick={() => setPwOpen(true)}
+                    className="w-full flex items-center gap-3 py-3 text-left hover:text-primary transition-colors"
                   >
-                    {t('manage')}
-                  </Button>
-                </div>
-              ))}
-              <LanguageSwitcher open={langOpen} onOpenChange={setLangOpen} />
-              <ThemeSwitcher open={themeOpen} onOpenChange={setThemeOpen} t={t} />
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('accountDetails')}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {[
-                  { label: t('name'), value: session.name },
-                  { label: t('email'), value: session.email },
-                  { label: t('memberSince'), value: session.createdAt ? new Date(session.createdAt).toLocaleDateString() : '-' },
-                ].map(({ label, value }) => (
-                  <div key={label} className="min-w-0">
-                    <p className="text-sm text-muted-foreground">{label}</p>
-                    <p className="font-medium break-all">{value || '-'}</p>
-                  </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-
-          {orders.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle>{t('registrationHistory')}</CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-border bg-muted/50">
-                        <th className="text-left p-4 font-medium text-muted-foreground">{t('eventName')}</th>
-                        <th className="text-left p-4 font-medium text-muted-foreground hidden sm:table-cell">{t('date')}</th>
-                        <th className="text-right p-4 font-medium text-muted-foreground">{t('status')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {orders.slice(0, 5).map((order: any) => (
-                        <tr key={order.id} className="border-b border-border last:border-0">
-                          <td className="p-4">
-                            <p className="font-medium truncate max-w-[200px]">
-                              {orderEventTitle(order)}
-                            </p>
-                          </td>
-                          <td className="p-4 text-muted-foreground hidden sm:table-cell">
-                            {order.createdAt ? new Date(order.createdAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '-'}
-                          </td>
-                          <td className="p-4 text-right">
-                            <span className={`text-xs px-2 py-0.5 rounded-full capitalize ${
-                              order.status === 'paid'
-                                ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
-                                : order.status === 'pending'
-                                ? 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400'
-                                : order.status === 'cancelled'
-                                ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
-                                : 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400'
-                            }`}>
-                              {order.status}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                    <KeyRound size={18} className="text-muted-foreground shrink-0" />
+                    <span className="flex-1 text-sm font-medium">{t('changePassword')}</span>
+                    <ChevronRight size={16} className="text-muted-foreground/50 shrink-0" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteOpen(true)}
+                    className="w-full flex items-center gap-3 py-3 text-left text-red-600 hover:text-red-700 transition-colors"
+                  >
+                    <Trash2 size={18} className="shrink-0" />
+                    <span className="flex-1 text-sm font-medium">{t('deleteAccount')}</span>
+                    <ChevronRight size={16} className="text-red-600/50 shrink-0" />
+                  </button>
                 </div>
               </CardContent>
             </Card>
-          )}
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('accountSecurity')}</CardTitle>
-            </CardHeader>
-            <CardContent className="p-0">
-              <div className="divide-y divide-border">
-                <Link
-                  href="/app/profile/edit"
-                  className="flex items-center gap-3 px-6 py-4 hover:bg-muted/40 transition-colors"
-                >
-                  <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                    <UserCog size={16} className="text-muted-foreground" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium">{t('editProfile')}</p>
-                    <p className="text-xs text-muted-foreground">{t('editProfileInfo')}</p>
-                  </div>
-                  <ChevronRight size={16} className="text-muted-foreground/50 shrink-0" />
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => setPwOpen(true)}
-                  className="w-full flex items-center gap-3 px-6 py-4 hover:bg-muted/40 transition-colors text-left"
-                >
-                  <div className="w-9 h-9 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                    <KeyRound size={16} className="text-muted-foreground" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium">{t('changePassword')}</p>
-                    <p className="text-xs text-muted-foreground">{t('changePasswordInfo')}</p>
-                  </div>
-                  <ChevronRight size={16} className="text-muted-foreground/50 shrink-0" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDeleteOpen(true)}
-                  className="w-full flex items-center gap-3 px-6 py-4 hover:bg-muted/40 transition-colors text-left"
-                >
-                  <div className="w-9 h-9 rounded-lg bg-red-500/10 flex items-center justify-center shrink-0">
-                    <Trash2 size={16} className="text-red-600" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-red-600">{t('deleteAccount')}</p>
-                    <p className="text-xs text-muted-foreground">{t('deleteAccountDesc')}</p>
-                  </div>
-                  <ChevronRight size={16} className="text-muted-foreground/50 shrink-0" />
-                </button>
-              </div>
-            </CardContent>
-          </Card>
+          </div>
         </div>
       )}
 

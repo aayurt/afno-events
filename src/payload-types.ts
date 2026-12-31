@@ -520,6 +520,24 @@ export interface Event {
   tenant?: (number | null) | Tenant;
   title: string;
   description?: string | null;
+  /**
+   * Optional rich text. When set, it replaces the plain description on the website.
+   */
+  richDescription?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
   coverImage?: (number | null) | Media;
   /**
    * Curated showcase images (visible on event detail page)
@@ -1924,6 +1942,7 @@ export interface EventsSelect<T extends boolean = true> {
   tenant?: T;
   title?: T;
   description?: T;
+  richDescription?: T;
   coverImage?: T;
   showcaseImages?:
     | T

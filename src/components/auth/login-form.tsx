@@ -5,14 +5,12 @@ import {
   createPayloadAuthClient,
   type PayloadAuthClient,
 } from '@delmaredigital/payload-better-auth/client'
-import { Apple, ArrowRight, Loader2, Moon, Sun, Zap } from 'lucide-react'
+import { Apple, Loader2, Moon, Sun } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { PasswordInput } from '@/components/ui/password-input'
 import './index.scss'
 export type LoginViewProps = {
@@ -116,15 +114,16 @@ function LoginThemeToggle() {
       aria-label="Toggle theme"
       style={{
         position: 'absolute',
-        top: '0.75rem',
-        right: '0.75rem',
+        top: '1.25rem',
+        right: '1.25rem',
         width: '2.25rem',
         height: '2.25rem',
-        borderRadius: '9999px',
+        borderRadius: '10px',
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
-        border: '1px solid hsl(var(--border))',
+        border: '1px solid var(--login-border)',
+        color: 'var(--login-muted)',
         background: 'transparent',
         cursor: 'pointer',
         zIndex: 1,
@@ -273,12 +272,10 @@ export default function LoginForm({
   if (checkingSession) {
     return (
       <div className="login-container">
-        <Card className="auth-card">
-          <CardContent className="loading-card">
-            <Loader2 className="spinner" />
-            <span className="text">Loading...</span>
-          </CardContent>
-        </Card>
+        <div className="login-card login-card--center">
+          <Loader2 className="login-spinner" />
+          <span className="login-loading-text">Loading...</span>
+        </div>
       </div>
     )
   }
@@ -287,32 +284,37 @@ export default function LoginForm({
   if (accessDenied) {
     return (
       <div className="login-container">
-        <Card className="access-denied-card auth-card">
-          <CardHeader className="access-denied-header">
-            <CardTitle className="access-denied-title">Access Denied</CardTitle>
-            <CardDescription className="access-denied-description">
-              You don't have permission to access the admin panel.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="access-denied-content">
-            <p>Please contact an administrator if you believe this is an error.</p>
-            <button onClick={handleSignOut}>Sign out and try again</button>
-          </CardContent>
-        </Card>
+        <div className="login-card access-denied-card">
+          <h2 className="access-denied-title">Access Denied</h2>
+          <p className="access-denied-description">
+            You don&apos;t have permission to access this page.
+          </p>
+          <p className="access-denied-description">
+            Please contact an administrator if you believe this is an error.
+          </p>
+          <button onClick={handleSignOut} className="access-denied-button">
+            Sign out and try again
+          </button>
+        </div>
       </div>
     )
   }
   return (
     <div className="login-container">
-      <Card className="login-card" style={{ position: 'relative' }}>
+      <div className="login-card">
         <LoginThemeToggle />
-        <CardHeader className="login-header">
-          <CardTitle className="login-title">{title}</CardTitle>
-          <CardDescription className="login-description">
-            Enter your credentials or continue with a social provider
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="login-content">
+
+        <div className="login-brand">
+          <img src="/logo.png" alt="AfnoEvent" className="login-brand-logo" />
+          <span className="login-brand-name">AfnoEvent</span>
+        </div>
+
+        <div className="login-header">
+          <h2 className="login-title">{title}</h2>
+          <p className="login-description">Welcome back! Enter your details to continue.</p>
+        </div>
+
+        <div className="login-content">
           {/* Social Login Buttons */}
           <div className="social-buttons">
             <button
@@ -321,7 +323,24 @@ export default function LoginForm({
               onClick={() => handleSocial('google')}
               disabled={loading}
             >
-              <Zap className="icon" />
+              <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.44c-.28 1.5-1.12 2.77-2.39 3.62v3.01h3.87c2.27-2.09 3.57-5.17 3.57-8.66z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3.01c-1.07.72-2.44 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.94H1.3v3.11C3.27 21.29 7.32 24 12 24z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.29 14.29A7.2 7.2 0 0 1 4.91 12c0-.8.14-1.57.38-2.29V6.6H1.3A11.97 11.97 0 0 0 0 12c0 1.94.46 3.77 1.3 5.4l3.99-3.11z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.77c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0 7.32 0 3.27 2.71 1.3 6.6l3.99 3.11C6.23 6.88 8.88 4.77 12 4.77z"
+                />
+              </svg>
               <span className="text">Google</span>
             </button>
 
@@ -337,16 +356,15 @@ export default function LoginForm({
           </div>
 
           <div className="divider-container">
-            <div className="divider-line"></div>
-            <div className="divider-text">
-              <span>Or continue with email</span>
-            </div>
+            <span className="divider-line" aria-hidden="true" />
+            <span className="divider-text">or continue with email</span>
+            <span className="divider-line" aria-hidden="true" />
           </div>
 
           {/* Email/Password Form */}
           <form onSubmit={handleLogin} className="login-form">
             <div className="form-group">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="email">Email Address</Label>
               <Input
                 id="email"
                 type="email"
@@ -386,10 +404,7 @@ export default function LoginForm({
                   Signing in...
                 </>
               ) : (
-                <>
-                  Sign In
-                  <ArrowRight className="arrow-icon" />
-                </>
+                'Sign In'
               )}
             </button>
           </form>
@@ -402,8 +417,8 @@ export default function LoginForm({
               </Link>
             </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   )
 }

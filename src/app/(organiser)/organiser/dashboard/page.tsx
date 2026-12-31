@@ -59,7 +59,7 @@ function Card({
 
   return (
     <div
-      className={`bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-[6px] border border-alpine-500/35 dark:border-alpine-400/35 transition-all duration-200 ${
+      className={`bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-[6px] border border-alpine-200 dark:border-slate-700 transition-all duration-200 ${
         elevationClasses[elevation]
       } ${hover ? 'hover:shadow-card-hover hover:-translate-y-0.5 hover:border-alpine-500 dark:hover:border-alpine-400' : ''} ${className}`}
       {...props}
@@ -85,8 +85,8 @@ function Button({
     'inline-flex items-center justify-center font-sans font-medium rounded-[4px] transition-all duration-150 focus:outline-none focus:ring-2 focus:ring-alpine-500 focus:ring-offset-1 disabled:opacity-50 disabled:pointer-events-none'
   const variants = {
     primary: 'bg-alpine-600 hover:bg-alpine-700 text-white shadow-trail border border-transparent',
-    secondary: 'bg-alpine-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 hover:bg-alpine-100 dark:hover:bg-slate-700 border border-alpine-500/25 dark:border-alpine-400/25',
-    outline: 'border border-alpine-500/40 dark:border-alpine-400/40 bg-white dark:bg-slate-800 hover:bg-alpine-500/10 hover:border-alpine-500 text-slate-800 dark:text-slate-200',
+    secondary: 'bg-alpine-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 hover:bg-alpine-100 dark:hover:bg-slate-700 border border-alpine-200 dark:border-slate-700',
+    outline: 'border border-alpine-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-alpine-50 dark:hover:bg-slate-700 hover:border-alpine-500 text-slate-800 dark:text-slate-200',
     ghost: 'bg-transparent hover:bg-alpine-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100',
     destructive: 'bg-rose-600 hover:bg-rose-700 text-white shadow-trail border border-transparent',
     alpine: 'bg-alpine-600 hover:bg-alpine-700 text-white shadow-trail border border-transparent',
@@ -114,13 +114,13 @@ function Badge({
   variant?: 'default' | 'primary' | 'success' | 'warning' | 'error' | 'outline' | 'mono'
 }) {
   const variants = {
-    default: 'bg-alpine-50/90 dark:bg-slate-800/90 text-alpine-900 dark:text-slate-200 border-alpine-500/30 dark:border-alpine-400/30 backdrop-blur-md',
-    primary: 'bg-alpine-500/10 text-alpine-600 dark:text-alpine-400 border-alpine-500/40 dark:border-alpine-400/40 backdrop-blur-md shadow-xs',
+    default: 'bg-alpine-50 dark:bg-slate-800 text-alpine-900 dark:text-slate-200 border-alpine-200 dark:border-slate-700 backdrop-blur-md',
+    primary: 'bg-alpine-50 dark:bg-alpine-950 text-alpine-600 dark:text-alpine-400 border-alpine-200 dark:border-alpine-800 backdrop-blur-md shadow-xs',
     success: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/40 dark:border-emerald-400/40 backdrop-blur-md shadow-xs',
     warning: 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/40 dark:border-amber-400/40 backdrop-blur-md shadow-xs',
     error: 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/40 dark:border-rose-400/40 backdrop-blur-md shadow-xs',
-    outline: 'border-alpine-500/40 dark:border-alpine-400/40 text-slate-900 dark:text-slate-100 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md',
-    mono: 'bg-slate-900/90 text-white font-mono text-[10px] tracking-wider uppercase border-alpine-400/40 backdrop-blur-md shadow-xs',
+    outline: 'border-alpine-200 dark:border-alpine-800 text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 backdrop-blur-md',
+    mono: 'bg-slate-900 text-white font-mono text-[10px] tracking-wider uppercase border-alpine-400 backdrop-blur-md shadow-xs',
   }
   return (
     <span
@@ -135,7 +135,7 @@ function Badge({
 function Input({ className = '', ...props }: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
-      className={`flex h-9 w-full rounded-[4px] border border-alpine-500/35 dark:border-alpine-400/35 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-alpine-500 focus:border-alpine-500 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`flex h-9 w-full rounded-[4px] border border-alpine-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1.5 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-1 focus:ring-alpine-500 focus:border-alpine-500 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       {...props}
     />
   )
@@ -144,7 +144,7 @@ function Input({ className = '', ...props }: React.InputHTMLAttributes<HTMLInput
 function Select({ children, className = '', ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
-      className={`flex h-9 w-full rounded-[4px] border border-alpine-500/35 dark:border-alpine-400/35 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-alpine-500 focus:border-alpine-500 transition-colors ${className}`}
+      className={`flex h-9 w-full rounded-[4px] border border-alpine-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 py-1 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-alpine-500 focus:border-alpine-500 transition-colors ${className}`}
       {...props}
     >
       {children}
@@ -241,7 +241,7 @@ function EventCard({
   const priceDisplay = eventPriceLabel(event.pricing)
 
   return (
-    <article className="group relative flex flex-col overflow-hidden rounded-[6px] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-alpine-500/35 dark:border-alpine-400/35 shadow-card transition-all duration-200 hover:shadow-card-hover hover:-translate-y-0.5 hover:border-alpine-500 dark:hover:border-alpine-400">
+    <article className="group relative flex flex-col overflow-hidden rounded-[6px] bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-alpine-200 dark:border-slate-700 shadow-card transition-all duration-200 hover:shadow-card-hover hover:-translate-y-0.5 hover:border-alpine-500 dark:hover:border-alpine-400">
       {/* Cover Media */}
       <div className="relative aspect-[16/9] w-full bg-muted/40 overflow-hidden">
         {coverUrl ? (
@@ -310,7 +310,7 @@ function EventCard({
         </div>
 
         {/* Footer Actions */}
-        <div className="pt-2 border-t border-alpine-500/25 dark:border-alpine-400/25 flex items-center justify-between gap-2">
+        <div className="pt-2 border-t border-alpine-200 dark:border-slate-700 flex items-center justify-between gap-2">
           {ticketTiers.length > 0 ? (
             <button
               onClick={() => onInspectTiers(event)}
@@ -340,7 +340,7 @@ function EventCard({
                 onClick={() => onDelete(event)}
                 title="Delete event"
                 aria-label={`Delete ${event.title || 'this event'}`}
-                className="h-7 w-7 inline-flex items-center justify-center rounded-[4px] border border-transparent text-slate-400 dark:text-slate-500 hover:text-rose-600 hover:border-rose-500/35 hover:bg-rose-500/10 transition-colors shrink-0"
+                className="h-7 w-7 inline-flex items-center justify-center rounded-[4px] border border-transparent text-slate-400 dark:text-slate-500 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950 transition-colors shrink-0"
               >
                 <Trash2 className="w-3.5 h-3.5" />
               </button>
@@ -416,8 +416,8 @@ function TicketTiersModal({
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className="relative w-full max-w-md bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-alpine-500/40 dark:border-alpine-400/40 rounded-[6px] p-6 shadow-expedition space-y-4 max-h-[85vh] overflow-y-auto z-10">
-        <div className="flex items-start justify-between gap-3 border-b border-alpine-500/25 dark:border-alpine-400/25 pb-3">
+      <div className="relative w-full max-w-md bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border border-alpine-300 dark:border-slate-700 rounded-[6px] p-6 shadow-expedition space-y-4 max-h-[85vh] overflow-y-auto z-10">
+        <div className="flex items-start justify-between gap-3 border-b border-alpine-200 dark:border-slate-700 pb-3">
           <div>
             <span className="font-mono text-[10px] uppercase tracking-wider text-alpine-600 dark:text-alpine-400">
               Pricing & Allocation
@@ -436,7 +436,7 @@ function TicketTiersModal({
             tiers.map((tier: any, i: number) => (
               <div
                 key={i}
-                className="p-3 rounded-[4px] border border-alpine-500/35 dark:border-alpine-400/35 bg-alpine-50/70 dark:bg-slate-800 text-slate-900 dark:text-slate-100 flex items-center justify-between gap-3"
+                className="p-3 rounded-[4px] border border-alpine-200 dark:border-slate-700 bg-alpine-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <p className="font-sans font-medium text-xs text-slate-900 dark:text-slate-100 truncate">
@@ -461,13 +461,13 @@ function TicketTiersModal({
               </div>
             ))
           ) : (
-            <div className="p-6 text-center text-xs text-muted-foreground border border-dashed border-alpine-500/30 rounded-valley">
+            <div className="p-6 text-center text-xs text-muted-foreground border border-dashed border-alpine-200 dark:border-slate-700 rounded-valley">
               No custom tiers configured.
             </div>
           )}
         </div>
 
-        <div className="pt-2 flex items-center justify-end gap-2 border-t border-alpine-500/25 dark:border-alpine-400/25">
+        <div className="pt-2 flex items-center justify-end gap-2 border-t border-alpine-200 dark:border-slate-700">
           <Button variant="outline" size="sm" onClick={onClose}>
             Close
           </Button>
@@ -638,7 +638,7 @@ export default function OrganiserDashboardPage() {
       <main className="flex-1 container mx-auto px-4 md:px-6 py-6 space-y-6">
         {/* Moderator banner: drafts only, every organisation */}
         {isModeratorMode && (
-          <div className="p-3.5 rounded-ridge border border-alpine-500/30 bg-alpine-500/5 text-xs text-foreground flex items-start gap-2">
+          <div className="p-3.5 rounded-ridge border border-alpine-200 dark:border-slate-700 bg-alpine-50 dark:bg-slate-900 text-xs text-foreground flex items-start gap-2">
             <ShieldAlert className="w-4 h-4 text-alpine-500 shrink-0 mt-0.5" />
             <span>
               <strong>Moderator mode.</strong> You can review events for any organisation and
@@ -650,7 +650,7 @@ export default function OrganiserDashboardPage() {
 
         {/* Verification Alert Banner (if pending) */}
         {activeTenant && !isVerified && !isModeratorMode && (
-          <div className="p-3.5 rounded-ridge border border-amber-500/30 bg-amber-500/5 text-xs text-foreground flex items-center justify-between gap-3">
+          <div className="p-3.5 rounded-ridge border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950 text-xs text-foreground flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
               <span>
@@ -727,7 +727,7 @@ export default function OrganiserDashboardPage() {
         {/* Event List Section */}
         <section className="space-y-4 pt-2">
           {/* Controls Bar: Search, Status, Sort */}
-          <div className="p-3 rounded-[6px] border border-alpine-500/35 dark:border-alpine-400/35 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shadow-card">
+          <div className="p-3 rounded-[6px] border border-alpine-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 shadow-card">
             {/* Search Input */}
             <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-[200px] max-w-md">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />

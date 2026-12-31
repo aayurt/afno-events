@@ -9,15 +9,28 @@ import {
   resolveId,
 } from '@/access/tenancy'
 import { sendFCMTopicNotification } from '@/utilities/sendFCMNotification'
+import { stripHtml } from '@/utilities/sanitizeHtml'
 import { sendEventApprovalEmails } from '@/emails/eventApproval'
 import { getCachedEvents } from '@/utilities/cache'
 import { APIError, type CollectionConfig } from 'payload'
+import { HeadingFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
 import { organiserSaveStatus } from '@/utilities/reviewState'
 import { getStripe } from '@/utilities/stripe'
 import { TAG_OPTIONS } from '@/config/tags'
 import { applyModeratorDraftRules } from './moderatorRules'
 import { firstScheduleIssue } from '@/utilities/eventSchedule'
 import { removeEventRelations } from '@/utilities/eventRemoval'
+
+function lexicalToPlainText(value: any): string {
+  const parts: string[] = []
+  const walk = (node: any) => {
+    if (!node) return
+    if (typeof node.text === 'string') parts.push(node.text)
+    if (Array.isArray(node.children)) node.children.forEach(walk)
+  }
+  walk(value?.root ?? value)
+  return parts.join(' ').replace(/\s+/g, ' ').trim()
+}
 
 export const Events: CollectionConfig = {
   slug: 'events',
@@ -122,6 +135,14 @@ export const Events: CollectionConfig = {
           throw new APIError(scheduleIssue.message, 400)
         }
 
+        // Keep the plain description in sync with the rich text field so emails,
+        // calendar exports and search keep working when rich text is used.
+        const richDescription = (data as any).richDescription
+        if (richDescription) {
+          const plain = lexicalToPlainText(richDescription)
+          if (plain) (data as any).description = plain
+        }
+
         // Sync with Stripe only if it's a paid event
         if ((operation === 'create' || operation === 'update') && data?.pricing?.type === 'paid') {
           try {
@@ -132,14 +153,14 @@ export const Events: CollectionConfig = {
             if (!stripeProductID) {
               const product = await stripe.products.create({
                 name: data.title,
-                description: data.description || '',
+                description: stripHtml(data.description || ''),
               })
               stripeProductID = product.id
               data.stripeProductID = stripeProductID
             } else {
               await stripe.products.update(stripeProductID, {
                 name: data.title,
-                description: data.description || '',
+                description: stripHtml(data.description || ''),
               })
             }
 
@@ -255,7 +276,7 @@ export const Events: CollectionConfig = {
                   topic: `category-${tag}`,
                   notification: {
                     title: 'New ' + tag + ' event: ' + doc.title,
-                    body: doc.description || 'Check out the ' + doc.title + ' event.',
+                    body: stripHtml(doc.description || '') || 'Check out the ' + doc.title + ' event.',
                     imageUrl: typeof imageUrl === 'string' ? imageUrl : undefined,
                     id: doc.id,
                   },
@@ -270,7 +291,7 @@ export const Events: CollectionConfig = {
                 topic: 'afno-app-event',
                 notification: {
                   title: 'Check out for ' + doc.title + ' event.',
-                  body: doc.description || 'Check out the ' + doc.title + ' event.',
+                  body: stripHtml(doc.description || '') || 'Check out the ' + doc.title + ' event.',
                   imageUrl: typeof imageUrl === 'string' ? imageUrl : undefined,
                   id: doc.id,
                 },
@@ -369,6 +390,20 @@ export const Events: CollectionConfig = {
       name: 'description',
       required: false,
       type: 'textarea',
+    },
+    {
+      name: 'richDescription',
+      type: 'richText',
+      label: 'Rich description (WYSIWYG)',
+      editor: lexicalEditor({
+        features: ({ rootFeatures }) => [
+          ...rootFeatures,
+          HeadingFeature({ enabledHeadingSizes: ['h2', 'h3', 'h4'] }),
+        ],
+      }),
+      admin: {
+        description: 'Optional rich text. When set, it replaces the plain description on the website.',
+      },
     },
     {
       name: 'coverImage',

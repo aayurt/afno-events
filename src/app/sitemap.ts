@@ -56,7 +56,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ])
 
     const eventRoutes: MetadataRoute.Sitemap = events.docs.map((event: any) => ({
-      url: `${base}/app/events/${event.id}`,
+      url: `${base}/app/events/${encodeURIComponent(event.slug || event.id)}`,
       lastModified: event.updatedAt ? new Date(event.updatedAt) : undefined,
       changeFrequency: 'daily',
       priority: 0.8,

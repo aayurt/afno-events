@@ -273,7 +273,7 @@ export function AppNav({ children }: { children: React.ReactNode }) {
                 </nav>
               </div>
               <div className="mt-4 text-center text-xs text-muted-foreground/60">
-                &copy; {new Date().getFullYear()} AfnoEvent. All rights reserved.
+                &copy; {new Date().getFullYear()} AfnoEvents. All rights reserved.
               </div>
             </div>
           </footer>
